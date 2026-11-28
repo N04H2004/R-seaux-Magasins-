@@ -127,7 +127,7 @@ async function currentUser(req) {
 async function keyUser(req) {
   const h = String(req.headers.authorization || '').trim();
   if (!h) return null;
-  const m = h.match(/^Bearer\s+(mr_[A-Za-z0-9_-]{30,})$/);
+  const m = h.match(/(?:^|[\s:])(mr_[A-Za-z0-9_-]{30,})\s*$/); // tolerant of a doubled « Bearer » or a label pasted before the key
   if (!m) throw err(401, 'Accès Claude : clé au mauvais format (elle doit commencer par mr_)');
   const raw = await redis('GET', 'botkey');
   if (!raw) throw err(401, 'Accès Claude : aucune clé active (à créer dans le menu Accès Claude)');
