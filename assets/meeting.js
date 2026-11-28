@@ -131,7 +131,7 @@
       const card = el('section', 'mt-card');
       card.append(el('div', 'mt-name', w.cm.firstName + (w.cm.removed ? ' (ancien compte)' : '')));
       const tiles = el('div', 'mt-tiles');
-      tiles.append(tile('Heures', hm(w.minutes), w.shifts + ' shift' + (w.shifts > 1 ? 's' : '')), tile('Jours postés', w.postedDays + '/7', 'avec un post'), tile('Retours', String(w.feedbacks), 'de la direction'));
+      tiles.append(tile('Heures', hm(w.minutes), w.shifts + ' shift' + (w.shifts > 1 ? 's' : '')), tile('Posts', String(w.posts || 0), w.postedDays + ' jour' + (w.postedDays > 1 ? 's' : '') + ' sur 7'), tile('Retours', String(w.feedbacks), 'de la direction'));
       card.append(tiles);
       const list = el('div', 'mt-cmrow');
       for (let i = 0; i < 7; i++) {
@@ -139,7 +139,7 @@
         const row = el('div', 'mt-day');
         row.append(el('b', '', cap(fDay.format(D(date)))), el('span', x.minutes || x.posted ? '' : 'm',
           (x.minutes ? hm(x.minutes) : 'Pas de shift') + (x.posted ? ' · ✓ ' + (x.post || 'posté') : x.post ? ' · ' + x.post : '')));
-        if (x.feedback) row.append(el('div', 'fb', (x.feedbackBy || 'Direction') + ' : ' + x.feedback));
+        for (const p of x.posts || []) if (p.feedback) row.append(el('div', 'fb', (p.feedbackBy || 'Direction') + ((x.posts.length > 1 && p.post) ? ' (' + p.post + ')' : '') + ' : ' + p.feedback));
         list.append(row);
       }
       card.append(list);
@@ -306,7 +306,7 @@
     }
     const cm = el('section', 'rv-store'); cm.append(el('h2', '', 'Travail du community manager'));
     if (!w.length) cm.append(el('p', 'note', 'Aucune donnée de planning pour ce mois.'));
-    for (const x of w) cm.append(el('p', '', x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shift' + (x.shifts > 1 ? 's' : '') + ', ' + x.postedDays + ' jours avec post, ' + x.feedbacks + ' retour' + (x.feedbacks > 1 ? 's' : '') + ' de la direction.'));
+    for (const x of w) cm.append(el('p', '', x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shift' + (x.shifts > 1 ? 's' : '') + ', ' + (x.posts || 0) + ' post' + (x.posts > 1 ? 's' : '') + ' sur ' + x.postedDays + ' jour' + (x.postedDays > 1 ? 's' : '') + ', ' + x.feedbacks + ' retour' + (x.feedbacks > 1 ? 's' : '') + ' de la direction.'));
     body.append(cm);
     const rv = $('#report-view'); if (rv.parentElement !== document.body) document.body.append(rv);
     rv.hidden = false; rv.scrollTop = 0;
@@ -398,7 +398,7 @@
       card(s5, M, 1.35, 3.3, 5.35);
       s5.addText(w0.cm.firstName, { x: M + 0.3, y: 1.55, w: 2.8, h: 0.45, fontSize: 18, bold: true, color: INK, margin: 0 });
       stat(s5, M + 0.3, 2.1, 2.8, hm(w0.minutes), 'de travail', w0.shifts + ' shift' + (w0.shifts > 1 ? 's' : ''));
-      stat(s5, M + 0.3, 3.6, 2.8, w0.postedDays + '/7', 'jours avec un post', '');
+      stat(s5, M + 0.3, 3.6, 2.8, String(w0.posts || 0), 'posts publiés', w0.postedDays + ' jour' + (w0.postedDays > 1 ? 's' : '') + ' sur 7');
       stat(s5, M + 0.3, 5.0, 2.8, String(w0.feedbacks), 'retours de la direction', '');
       const rows = [[{ text: 'Jour', options: { bold: true } }, { text: 'Heures', options: { bold: true, align: 'right' } }, { text: 'Post publié', options: { bold: true } }, { text: 'Retour de la direction', options: { bold: true } }]];
       for (let i = 0; i < 7; i++) {
@@ -447,7 +447,7 @@
           .concat(p.r.priorities.map((x2, j, a) => ({ text: x2, options: { bullet: true, fontSize: 13, color: INK, breakLine: j < a.length - 1 } })));
         s8.addText(runs, { x: x + 0.3, y: 2.25, w: cw - 0.6, h: 3.6, margin: 0, valign: 'top', paraSpaceAfter: 3 });
       });
-      const line = mw.length ? mw.map((x) => x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shifts, ' + x.postedDays + ' jours avec post').join(' · ') : 'Aucune donnée de planning pour ce mois.';
+      const line = mw.length ? mw.map((x) => x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shifts, ' + (x.posts || 0) + ' posts sur ' + x.postedDays + ' jours').join(' · ') : 'Aucune donnée de planning pour ce mois.';
       s8.addText([{ text: 'Travail du CM sur le mois : ', options: { bold: true } }, { text: line }], { x: M, y: 6.2, w: W - 2 * M, h: 0.5, fontSize: 13, color: INK, margin: 0 });
     }
 

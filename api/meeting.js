@@ -9,7 +9,7 @@
 //   GET also returns `planned` (the next planned meeting, until its day has passed) and, for the direction,
 //   `people`: the active accounts with their e-mail address, to invite them.
 const crypto = require('crypto');
-const { redis, err, fail, jsonBody, allUsers, activeUsers, publicUser, requireUser, parisNow } = require('./_lib');
+const { redis, err, fail, jsonBody, allUsers, activeUsers, publicUser, requireUser, parisNow, dayView } = require('./_lib');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const hash = async (key) => {
@@ -20,16 +20,17 @@ const mins = (s) => { const [a, b] = s.start.split(':').map(Number), [c, d] = s.
 
 async function cmWork(cm, from, to) {
   const shifts = (await hash('shifts:' + cm.id)).filter((s) => s.status === 'confirmed' && s.date >= from && s.date <= to);
-  const days = (await hash('days:' + cm.id)).filter((x) => x.date >= from && x.date <= to);
+  const days = (await hash('days:' + cm.id)).map(dayView).filter((x) => x.date >= from && x.date <= to);
   const byDate = {};
   for (const s of shifts) (byDate[s.date] = byDate[s.date] || { date: s.date, minutes: 0, shifts: [] }).minutes += mins(s), byDate[s.date].shifts.push({ start: s.start, end: s.end, note: s.note || '' });
-  for (const x of days) Object.assign(byDate[x.date] = byDate[x.date] || { date: x.date, minutes: 0, shifts: [] }, { posted: !!x.posted, post: x.post || '', feedback: x.feedback || '', feedbackBy: x.feedbackBy || '' });
+  for (const x of days) Object.assign(byDate[x.date] = byDate[x.date] || { date: x.date, minutes: 0, shifts: [] }, { posted: x.posted, postCount: x.postCount, posts: x.posts, post: x.post, feedback: x.feedback, feedbackBy: x.feedbackBy });
   return {
     cm: publicUser(cm),
     minutes: shifts.reduce((t, s) => t + mins(s), 0),
     shifts: shifts.length,
     postedDays: days.filter((x) => x.posted).length,
-    feedbacks: days.filter((x) => x.feedback).length,
+    posts: days.reduce((t, x) => t + x.postCount, 0),
+    feedbacks: days.reduce((t, x) => t + x.posts.filter((p) => p.feedback).length, 0),
     days: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

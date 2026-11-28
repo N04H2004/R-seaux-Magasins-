@@ -1,11 +1,13 @@
 // The community manager's timesheet.
 // GET ?cm=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD → shifts in that range (a CM only ever sees their own).
 // POST {action}: 'save' (create or edit), 'delete', 'respond' (CM accepts or declines a shift the direction proposed),
-//   'day' (the day's post: the CM ticks that they posted and says which post; the direction leaves feedback on it).
+//   'day' {date, slot} (one of the day's posts, up to 5: the CM ticks that they posted and says which post; the direction
+//   leaves feedback on each post). A day is {date, posts: [{posted, post, feedback…}]}, plus summary fields kept for
+//   the meeting tab: posted (any post), post (all the posts), feedback (all the feedback).
 // Status: 'confirmed' (in the timesheet), 'proposed' (by the direction, waiting for the CM), 'declined'.
 // A CM can change a week until Sunday 23:59 Paris time; the direction can change anything at any time.
 const crypto = require('crypto');
-const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, notifyUsers } = require('./_lib');
+const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, notifyUsers, dayView, MAX_POSTS } = require('./_lib');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -50,7 +52,7 @@ module.exports = async (req, res) => {
       const cms = me.role === 'direction' ? (await allUsers()).filter((u) => u.role === 'cm').sort((a, b) => (!!a.removed - !!b.removed) || String(b.createdAt).localeCompare(String(a.createdAt))).map(publicUser) : [publicUser(me)];
       const flat = (await redis('HGETALL', 'days:' + cm.id)) || [];
       const days = {};
-      for (let i = 0; i < flat.length; i += 2) if (flat[i] >= from && flat[i] <= to) days[flat[i]] = JSON.parse(flat[i + 1]);
+      for (let i = 0; i < flat.length; i += 2) if (flat[i] >= from && flat[i] <= to) days[flat[i]] = dayView(JSON.parse(flat[i + 1]));
       return res.json({ ok: true, cm: publicUser(cm), cms, shifts, proposals, days, today: parisNow().date });
     }
     if (req.method !== 'POST') throw err(405, 'Méthode non permise');
@@ -97,22 +99,29 @@ module.exports = async (req, res) => {
       const date = String(b.date || '');
       if (!DATE.test(date) || isNaN(new Date(date + 'T12:00:00Z'))) throw err(400, 'Date invalide');
       const raw = await redis('HGET', 'days:' + cm.id, date);
-      const d = raw ? JSON.parse(raw) : { date };
+      const d = dayView(raw ? JSON.parse(raw) : { date });
       if (isCm && weekLocked(date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
-      if ('posted' in b) d.posted = !!b.posted;
-      if ('post' in b) d.post = String(b.post || '').trim().slice(0, 500);
+      const slot = b.slot == null ? 0 : +b.slot;
+      if (!(Number.isInteger(slot) && slot >= 0 && slot <= d.posts.length && slot < MAX_POSTS)) throw err(400, 'Post invalide');
+      const p = d.posts[slot] || (d.posts[slot] = { posted: false, post: '' });
+      if ('posted' in b) p.posted = !!b.posted;
+      if ('post' in b) p.post = String(b.post || '').trim().slice(0, 500);
       let newFeedback = false;
       if ('feedback' in b) {
         if (isCm) throw err(403, 'Seule la direction laisse un retour');
-        const fb = String(b.feedback || '').trim().slice(0, 1000);
-        newFeedback = !!fb && fb !== d.feedback;
-        if (fb) Object.assign(d, { feedback: fb, feedbackBy: me.firstName, feedbackAt: now });
-        else { delete d.feedback; delete d.feedbackBy; delete d.feedbackAt; }
+        const fb = String(b.feedback || '').trim().slice(0, 2000);
+        newFeedback = !!fb && fb !== p.feedback;
+        if (fb) Object.assign(p, { feedback: fb, feedbackBy: me.firstName, feedbackAt: now });
+        else { delete p.feedback; delete p.feedbackBy; delete p.feedbackAt; }
       }
+      // an extra post left empty (not ticked, no text, no feedback) is dropped
+      d.posts = d.posts.filter((x, i) => i === 0 || x.posted || x.post || x.feedback);
       d.updatedAt = now; d.updatedBy = me.id;
-      await redis('HSET', 'days:' + cm.id, date, JSON.stringify(d));
-      if (newFeedback) await notifyUsers([cm.id], { title: 'Retour sur ton post', body: me.firstName + ' (' + dLong.format(new Date(date + 'T12:00:00Z')) + ') : ' + d.feedback, url: '/#planning' });
-      return res.json({ ok: true, day: d });
+      const out = dayView(d);
+      await redis('HSET', 'days:' + cm.id, date, JSON.stringify(out));
+      const label = d.posts.length > 1 && p.post ? ' sur « ' + p.post + ' »' : '';
+      if (newFeedback) await notifyUsers([cm.id], { title: 'Retour sur ton post', body: me.firstName + ' (' + dLong.format(new Date(date + 'T12:00:00Z')) + label + ') : ' + p.feedback, url: '/#planning' });
+      return res.json({ ok: true, day: out });
     }
 
     if (b.action === 'respond') {

@@ -143,6 +143,21 @@ function sundayOf(date) {
 // The community manager's week closes on Sunday at 23:59, Paris time.
 const weekLocked = (date) => parisNow().date > sundayOf(date);
 
+// ---------- the CM's posts of a day ----------
+// A day as stored before several posts per day were possible ({posted, post, feedback}) becomes its first post.
+const MAX_POSTS = 5;
+function dayView(d) {
+  const posts = Array.isArray(d.posts) ? d.posts : [{ posted: !!d.posted, post: d.post || '', ...(d.feedback ? { feedback: d.feedback, feedbackBy: d.feedbackBy || '', feedbackAt: d.feedbackAt || null } : {}) }];
+  const done = posts.filter((x) => x.posted);
+  return {
+    date: d.date, posts, updatedAt: d.updatedAt, updatedBy: d.updatedBy,
+    posted: done.length > 0, postCount: done.length,
+    post: posts.map((x) => x.post).filter(Boolean).join(' · '),
+    feedback: posts.map((x) => x.feedback).filter(Boolean).join('\n\n'),
+    feedbackBy: [...new Set(posts.filter((x) => x.feedback).map((x) => x.feedbackBy))].join(', '),
+  };
+}
+
 // ---------- push notifications ----------
 function push() {
   if (!process.env.VAPID_PRIVATE_KEY) throw err(503, 'Clé VAPID_PRIVATE_KEY absente');
@@ -173,5 +188,5 @@ module.exports = {
   VAPID_PUBLIC_KEY, redis, err, fail, readBody, jsonBody,
   roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, EMAIL,
   startSession, endSession, currentUser, requireUser,
-  parisNow, sundayOf, weekLocked, push, validSub, notifyUsers,
+  parisNow, sundayOf, weekLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
 };

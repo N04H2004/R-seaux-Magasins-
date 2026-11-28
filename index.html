@@ -384,10 +384,13 @@ button.shift { cursor: pointer; }
 .post-text { flex: 1; min-width: 0; font: 15px var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
 .post-text:disabled, .post-check input:disabled { opacity: .6; }
 .post-state { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); }
-.post-row.done .post-state { color: var(--good); }
 .post-what { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .post-what.muted { color: var(--muted); }
 .post-fb-btn { align-self: flex-start; padding: 8px 12px; font-size: 13px; }
+.post-item { display: flex; flex-direction: column; gap: 8px; }
+.post-item + .post-item { border-top: 1px dotted var(--line); padding-top: 8px; }
+.post-item.done .post-state { color: var(--good); }
+.post-add { align-self: flex-start; padding: 6px 12px; font-size: 13px; }
 .post-fb { background: var(--accent-soft); border-radius: 10px; padding: 9px 12px; }
 .post-fb small { font-size: 12px; font-weight: 600; color: var(--accent-ink); }
 .post-fb p { margin: 2px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1512,45 +1515,72 @@ window.startDashboard = (DATA) => {
     return card;
   }
 
-  // The day's post, under its shifts: the CM ticks it and says which post; the direction reads it and leaves feedback.
+  // The day's posts, under its shifts (up to 5): the CM ticks each one and says which post; the direction reads them
+  // and leaves feedback on each.
+  const MAX_POSTS = 5;
+  const postsLabel = (n) => n + ' post' + (n > 1 ? 's' : '');
+  function weekPosts() {
+    const wEnd = addDays(P.week, 6);
+    return Object.values(P.data.days || {}).filter((d) => d.date >= P.week && d.date <= wEnd).reduce((t, d) => t + (d.postCount || 0), 0);
+  }
   function postRow(date) {
-    const own = isCm(), d = (P.data.days || {})[date] || {}, lock = locked(date);
+    const own = isCm(), d = (P.data.days || {})[date] || { posts: [] }, lock = locked(date);
+    const posts = d.posts && d.posts.length ? d.posts : [{ posted: false, post: '' }];
     const box = el('div', 'post-row' + (d.posted ? ' done' : ''));
-    if (own) {
-      const line = el('label', 'post-check');
-      const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!d.posted; cb.disabled = lock;
-      line.append(cb, el('span', '', 'J\'ai posté'));
-      const txt = el('input', 'post-text'); txt.type = 'text'; txt.placeholder = 'Quel post ? (ex. Reel panier apéro)'; txt.value = d.post || ''; txt.disabled = lock; txt.maxLength = 500;
-      txt.setAttribute('aria-label', 'Quel post, ' + fDay.format(D(date)));
-      const save = async (body) => {
-        try { const r = await api('/api/shifts', { action: 'day', cm: P.cm, date, ...body }); P.data.days = { ...(P.data.days || {}), [date]: r.day }; box.classList.toggle('done', !!r.day.posted); updatePostCount(); }
-        catch (x) { toast(x.message); }
-      };
-      cb.addEventListener('change', () => { if (cb.checked && !txt.value) txt.focus(); save({ posted: cb.checked, post: txt.value }); });
-      txt.addEventListener('change', () => { if (txt.value.trim() && !cb.checked) cb.checked = true; save({ posted: cb.checked, post: txt.value }); });
-      const row = el('div', 'post-line'); row.append(line, txt); box.append(row);
-    } else {
-      const row = el('div', 'post-line');
-      row.append(el('span', 'post-state', d.posted ? '✓ Posté' : 'Pas de post noté'), el('span', 'post-what' + (d.post ? '' : ' muted'), d.post || '—'));
-      box.append(row);
-      const b = el('button', 'btn ghost post-fb-btn', d.feedback ? 'Modifier le retour' : 'Ajouter un retour'); b.type = 'button'; b.hidden = !!P.data.cm.removed;
-      b.addEventListener('click', () => openSheet({
-        title: 'Retour sur le post', sub: cap(fDay.format(D(date))) + (d.post ? ' · ' + d.post : ''),
-        fields: [['posted', 'Posté ce jour ?', 'select', [['1', 'Oui'], ['0', 'Non']], d.posted ? '1' : '0'], ['post', 'Quel post', 'text', null, d.post || ''], ['feedback', 'Ton retour pour ' + P.data.cm.firstName, 'textarea', null, d.feedback || '']],
-        submit: async (v) => { await api('/api/shifts', { action: 'day', cm: P.cm, date, posted: v.posted === '1', post: v.post, feedback: v.feedback }); toast('Retour enregistré.'); loadWeek(); },
-      }));
-      box.append(b);
+    const redraw = (day) => { P.data.days = { ...(P.data.days || {}), [date]: day }; box.replaceWith(postRow(date)); updatePostCount(); };
+    const save = async (slot, body) => {
+      try { const r = await api('/api/shifts', { action: 'day', cm: P.cm, date, slot, ...body }); redraw(r.day); }
+      catch (x) { toast(x.message); }
+    };
+    const many = posts.length > 1;
+    posts.forEach((p, slot) => {
+      const item = el('div', 'post-item' + (p.posted ? ' done' : ''));
+      if (own) {
+        const line = el('label', 'post-check');
+        const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!p.posted; cb.disabled = lock;
+        line.append(cb, el('span', '', many ? 'Post ' + (slot + 1) : 'J\'ai posté'));
+        const txt = el('input', 'post-text'); txt.type = 'text'; txt.placeholder = 'Quel post ? (ex. Reel panier apéro)'; txt.value = p.post || ''; txt.disabled = lock; txt.maxLength = 500;
+        txt.setAttribute('aria-label', 'Quel post, ' + fDay.format(D(date)) + (many ? ', post ' + (slot + 1) : ''));
+        cb.addEventListener('change', () => { if (cb.checked && !txt.value) { txt.focus(); return; } save(slot, { posted: cb.checked, post: txt.value }); });
+        txt.addEventListener('change', () => { if (txt.value.trim() && !cb.checked) cb.checked = true; save(slot, { posted: cb.checked, post: txt.value }); });
+        const row = el('div', 'post-line'); row.append(line, txt); item.append(row);
+      } else {
+        const row = el('div', 'post-line');
+        row.append(el('span', 'post-state', (many ? 'Post ' + (slot + 1) + ' · ' : '') + (p.posted ? '✓ Posté' : 'Pas de post noté')), el('span', 'post-what' + (p.post ? '' : ' muted'), p.post || '—'));
+        item.append(row);
+        if (!P.data.cm.removed) item.append(feedbackBtn(slot, p, p.feedback ? 'Modifier le retour' : 'Ajouter un retour'));
+      }
+      if (p.feedback) {
+        const fb = el('div', 'post-fb');
+        fb.append(el('small', '', 'Retour de ' + (p.feedbackBy || 'la direction')), el('p', '', p.feedback));
+        item.append(fb);
+      }
+      box.append(item);
+    });
+    // another post the same day: once the last one is filled in
+    const last = posts[posts.length - 1];
+    if (posts.length < MAX_POSTS && (last.posted || last.post) && !(own && lock) && !P.data.cm.removed) {
+      const add = el('button', 'btn ghost post-add', '+ Autre post ce jour'); add.type = 'button';
+      if (own) add.addEventListener('click', () => { const n = { ...d, posts: posts.concat([{ posted: false, post: '' }]) }; P.data.days = { ...(P.data.days || {}), [date]: n }; const nb = postRow(date); box.replaceWith(nb); const t = nb.querySelectorAll('.post-text'); t[t.length - 1].focus(); });
+      else add.addEventListener('click', () => feedbackSheet(posts.length, { posted: true, post: '' }));
+      box.append(add);
     }
-    if (d.feedback) {
-      const fb = el('div', 'post-fb');
-      fb.append(el('small', '', 'Retour de ' + (d.feedbackBy || 'la direction')), el('p', '', d.feedback));
-      box.append(fb);
+    function feedbackSheet(slot, p) {
+      openSheet({
+        title: 'Retour sur le post', sub: cap(fDay.format(D(date))) + (p.post ? ' · ' + p.post : posts.length > 1 || slot ? ' · post ' + (slot + 1) : ''),
+        fields: [['posted', 'Posté ?', 'select', [['1', 'Oui'], ['0', 'Non']], p.posted ? '1' : '0'], ['post', 'Quel post', 'text', null, p.post || ''], ['feedback', 'Ton retour pour ' + P.data.cm.firstName, 'textarea', null, p.feedback || '']],
+        submit: async (v) => { await api('/api/shifts', { action: 'day', cm: P.cm, date, slot, posted: v.posted === '1', post: v.post, feedback: v.feedback }); toast('Retour enregistré.'); loadWeek(); },
+      });
+    }
+    function feedbackBtn(slot, p, label) {
+      const b = el('button', 'btn ghost post-fb-btn', label); b.type = 'button';
+      b.addEventListener('click', () => feedbackSheet(slot, p));
+      return b;
     }
     return box;
   }
   function updatePostCount() {
-    const wEnd = addDays(P.week, 6), n = Object.values(P.data.days || {}).filter((d) => d.posted && d.date >= P.week && d.date <= wEnd).length;
-    const t = document.getElementById('pl-posts'); if (t) t.textContent = n + ' jour' + (n > 1 ? 's' : '') + ' avec post';
+    const t = document.getElementById('pl-posts'); if (t) t.textContent = postsLabel(weekPosts());
   }
 
   function renderWeek() {
@@ -1570,14 +1600,14 @@ window.startDashboard = (DATA) => {
     const wMin = inWeek.filter(conf).reduce((a, s) => a + mins(s), 0);
     const mMin = shifts.filter((s) => conf(s) && s.date >= mStart && s.date <= mEnd).reduce((a, s) => a + mins(s), 0);
     const tile = (l, v, sub) => { const k = el('div', 'k3'); k.append(el('div', 'l', l), el('div', 'v', v), el('div', 's', sub)); return k; };
-    const wPosts = Object.values(P.data.days || {}).filter((d) => d.posted && d.date >= P.week && d.date <= wEnd).length;
+    const wPosts = weekPosts();
     $('#pl-tot').replaceChildren(
       tile('Semaine', hm(wMin), inWeek.filter(conf).length + ' shift' + (inWeek.filter(conf).length > 1 ? 's' : '')),
       tile(cap(fMonth.format(D(mid))), hm(mMin), 'au total'),
       tile('En attente', String(proposals.length), proposals.length > 1 ? 'propositions' : 'proposition'),
     );
-    // the week tile also counts the days with a post
-    const pc = el('span', '', wPosts + ' jour' + (wPosts > 1 ? 's' : '') + ' avec post'); pc.id = 'pl-posts';
+    // the week tile also counts the posts
+    const pc = el('span', '', postsLabel(wPosts)); pc.id = 'pl-posts';
     $('#pl-tot .k3 .s').append(el('br'), pc);
 
     // proposals waiting for an answer, whatever their week
