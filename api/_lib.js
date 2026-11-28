@@ -125,13 +125,15 @@ async function currentUser(req) {
 // Claude's access: a key the direction generates in the app (menu → Accès Claude); only its hash is stored. It acts as
 // « <prénom> (via Claude) » and is accepted only where a handler allows it (reading the planning, feedback on posts).
 async function keyUser(req) {
-  const m = String(req.headers.authorization || '').match(/^Bearer (mr_[A-Za-z0-9_-]{30,})$/);
-  if (!m) return null;
+  const h = String(req.headers.authorization || '').trim();
+  if (!h) return null;
+  const m = h.match(/^Bearer\s+(mr_[A-Za-z0-9_-]{30,})$/);
+  if (!m) throw err(401, 'Accès Claude : clé au mauvais format (elle doit commencer par mr_)');
   const raw = await redis('GET', 'botkey');
-  if (!raw) return null;
+  if (!raw) throw err(401, 'Accès Claude : aucune clé active (à créer dans le menu Accès Claude)');
   const k = JSON.parse(raw);
   const a = Buffer.from(sha(m[1]), 'hex'), b = Buffer.from(k.hash, 'hex');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw err(401, 'Accès Claude : ce n\'est pas la clé active (une autre a été créée depuis ?)');
   return { id: 'claude', firstName: k.name + ' (via Claude)', role: 'direction', bot: true };
 }
 async function newBotKey(me) {
