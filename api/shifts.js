@@ -40,7 +40,7 @@ function readFields(b) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const me = await requireUser(req);
+    const me = await requireUser(req, null, { allowKey: true }); // Claude's key: read, and feedback on posts only
     if (req.method === 'GET') {
       const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
       const cm = await targetCm(me, q.cm);
@@ -57,6 +57,7 @@ module.exports = async (req, res) => {
     }
     if (req.method !== 'POST') throw err(405, 'Méthode non permise');
     const b = await jsonBody(req);
+    if (me.bot && b.action !== 'day') throw err(403, 'L\'accès Claude ne sert qu\'aux retours sur les posts');
     const cm = await targetCm(me, b.cm);
     const isCm = me.role === 'cm';
     const now = new Date().toISOString();
@@ -102,6 +103,10 @@ module.exports = async (req, res) => {
       const d = dayView(raw ? JSON.parse(raw) : { date });
       if (isCm && weekLocked(date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
       const slot = b.slot == null ? 0 : +b.slot;
+      if (me.bot) { // feedback on an existing post, nothing else
+        if (!('feedback' in b) || slot >= d.posts.length) throw err(403, 'L\'accès Claude ne sert qu\'aux retours sur les posts notés');
+        delete b.posted; delete b.post;
+      }
       if (!(Number.isInteger(slot) && slot >= 0 && slot <= d.posts.length && slot < MAX_POSTS)) throw err(400, 'Post invalide');
       const p = d.posts[slot] || (d.posts[slot] = { posted: false, post: '' });
       if ('posted' in b) p.posted = !!b.posted;

@@ -122,8 +122,31 @@ async function currentUser(req) {
   const u = await getUser(id);
   return u && !u.removed ? u : null;
 }
-async function requireUser(req, role) {
-  const u = await currentUser(req);
+// Claude's access: a key the direction generates in the app (menu → Accès Claude); only its hash is stored. It acts as
+// « <prénom> (via Claude) » and is accepted only where a handler allows it (reading the planning, feedback on posts).
+async function keyUser(req) {
+  const m = String(req.headers.authorization || '').match(/^Bearer (mr_[A-Za-z0-9_-]{30,})$/);
+  if (!m) return null;
+  const raw = await redis('GET', 'botkey');
+  if (!raw) return null;
+  const k = JSON.parse(raw);
+  const a = Buffer.from(sha(m[1]), 'hex'), b = Buffer.from(k.hash, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  return { id: 'claude', firstName: k.name + ' (via Claude)', role: 'direction', bot: true };
+}
+async function newBotKey(me) {
+  const key = 'mr_' + crypto.randomBytes(32).toString('base64url');
+  await redis('SET', 'botkey', JSON.stringify({ hash: sha(key), name: me.firstName, by: me.id, createdAt: new Date().toISOString() }));
+  return key;
+}
+async function botKeyInfo() {
+  const raw = await redis('GET', 'botkey');
+  if (!raw) return null;
+  const k = JSON.parse(raw); return { name: k.name, createdAt: k.createdAt };
+}
+
+async function requireUser(req, role, opts) {
+  const u = (await currentUser(req)) || (opts && opts.allowKey ? await keyUser(req) : null);
   if (!u) throw err(401, 'Connexion nécessaire');
   if (role && u.role !== role) throw err(403, 'Réservé à la direction');
   return u;
@@ -187,6 +210,6 @@ async function notifyUsers(ids, payload) {
 module.exports = {
   VAPID_PUBLIC_KEY, redis, err, fail, readBody, jsonBody,
   roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, EMAIL,
-  startSession, endSession, currentUser, requireUser,
+  startSession, endSession, currentUser, requireUser, newBotKey, botKeyInfo,
   parisNow, sundayOf, weekLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
 };

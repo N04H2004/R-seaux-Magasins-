@@ -351,7 +351,7 @@ button.shift { cursor: pointer; }
 .sheet form { padding: 20px 16px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
 .sheet h2 { margin: 0; font-size: 20px; }
 #sheet-sub { white-space: pre-line; margin: 0; }
-.sheet-code { margin: 0; font: 700 28px/1.2 var(--font-mono); letter-spacing: .04em; text-align: center; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; user-select: all; }
+.sheet-code { margin: 0; font: 700 28px/1.2 var(--font-mono); letter-spacing: .04em; text-align: center; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; user-select: all; overflow-wrap: anywhere; }
 .sheet-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .sheet-btns #sheet-ok { flex: 1; max-width: 220px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -489,6 +489,7 @@ button.shift { cursor: pointer; }
           <button type="button" data-act="code">Changer mon code</button>
           <button type="button" data-act="reset" id="menu-reset" hidden>Réinitialiser le code d'un compte</button>
           <button type="button" data-act="invites" id="menu-invites" hidden>Codes d'invitation</button>
+          <button type="button" data-act="claude" id="menu-claude" hidden>Accès Claude</button>
           <button type="button" data-act="remove" id="menu-remove" class="danger" hidden>Supprimer un compte</button>
           <button type="button" data-act="logout" class="danger">Se déconnecter</button>
         </div>
@@ -1363,6 +1364,28 @@ window.startDashboard = (DATA) => {
         },
       });
     }
+    if (act === 'claude') {
+      const { botKey } = await api('/api/users');
+      openSheet({
+        title: 'Accès Claude',
+        sub: 'Une clé permet à Claude de lire le planning et d\'écrire des retours sur les posts du CM, en ton nom (« ' + me.firstName + ' (via Claude) »). Rien d\'autre : pas de shifts, pas de comptes.\n\n'
+          + (botKey ? 'Accès actif, créé par ' + botKey.name + ' le ' + new Date(botKey.createdAt).toLocaleDateString('fr-FR') + '.' : 'Aucun accès actif.')
+          + '\n\nUne nouvelle clé remplace l\'ancienne. Ne la colle jamais dans une conversation : seulement dans le formulaire sécurisé que Claude t\'affiche.',
+        fields: [['what', 'Que faire ?', 'select', [['new', botKey ? 'Créer une nouvelle clé' : 'Créer la clé']].concat(botKey ? [['off', 'Désactiver l\'accès']] : [])]],
+        okLabel: 'Valider', noFocus: true,
+        submit: async (v) => {
+          if (v.what === 'off') { await api('/api/users', { action: 'botkey-off' }); toast('Accès Claude désactivé.'); return; }
+          const r = await api('/api/users', { action: 'botkey' });
+          try { await navigator.clipboard.writeText(r.key); } catch (e) {}
+          openSheet({
+            title: 'Clé d\'accès Claude', code: r.key, info: true,
+            sub: 'Elle est copiée. Colle-la dans le formulaire sécurisé que Claude t\'affiche dans la session. Elle ne sera plus affichée ensuite.',
+            fields: [], okLabel: 'Fermer', submit: async () => {},
+          });
+          throw Object.assign(new Error(''), { keepOpen: true });
+        },
+      });
+    }
     if (act === 'invites') {
       const { invites } = await api('/api/users');
       const show = (c) => c || 'code de départ (non affichable)';
@@ -1396,7 +1419,7 @@ window.startDashboard = (DATA) => {
     $('#sheet-err').hidden = true;
     $('#sheet-del').hidden = !cfg.remove;
     $('#sheet-cancel').hidden = !!cfg.info;
-    $('#sheet-code').hidden = !cfg.code; $('#sheet-code').textContent = cfg.code || '';
+    $('#sheet-code').hidden = !cfg.code; $('#sheet-code').textContent = cfg.code || ''; $('#sheet-code').style.fontSize = cfg.code && cfg.code.length > 20 ? '16px' : '';
     $('#sheet-ok').textContent = cfg.okLabel || 'Enregistrer';
     $('#sheet-ok').className = 'btn' + (cfg.okClass ? ' ' + cfg.okClass : '');
     const box = $('#sheet-fields'); box.replaceChildren();
@@ -1684,7 +1707,7 @@ window.startDashboard = (DATA) => {
     $('#hello').textContent = 'Bonjour ' + me.firstName;
     $('#avatar').textContent = me.firstName.charAt(0).toUpperCase();
     $('#menu-name').textContent = me.firstName; $('#menu-role').textContent = ROLE[me.role];
-    $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = me.role !== 'direction';
+    $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = $('#menu-claude').hidden = me.role !== 'direction';
     $('.tabbar [data-tab="planning"] span').textContent = isCm() ? 'Mon planning' : 'Planning';
     window.App = { api, openSheet, toast, el, user: () => me, setTab };
     const deep = location.hash === '#planning';

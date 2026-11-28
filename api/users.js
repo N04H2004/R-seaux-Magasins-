@@ -1,15 +1,16 @@
 // GET: the active accounts and the current invitation codes (direction only).
 // POST 'invite' {role}: generate a new invitation code for that role (direction only); the previous one stops working. POST {action}: 'change' my own code, 'reset' someone's code (direction only),
 // 'profile' {email} sets my own e-mail address (empty clears it), used for meeting invitations;
+// 'botkey' creates Claude's access key (direction; shown once, replaces the previous one), 'botkey-off' disables it;
 // 'remove' an account (direction only): it can no longer sign in, its first name is freed, its timesheet stays readable.
-const { redis, err, fail, jsonBody, newInvite, currentInvites, normName, checkCode, setCode, getUser, saveUser, activeUsers, publicUser, requireUser, EMAIL } = require('./_lib');
+const { redis, err, fail, jsonBody, newInvite, currentInvites, normName, checkCode, setCode, getUser, saveUser, activeUsers, publicUser, requireUser, EMAIL, newBotKey, botKeyInfo } = require('./_lib');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
       await requireUser(req, 'direction');
-      return res.json({ ok: true, users: (await activeUsers()).map(publicUser), invites: await currentInvites() });
+      return res.json({ ok: true, users: (await activeUsers()).map(publicUser), invites: await currentInvites(), botKey: await botKeyInfo() });
     }
     if (req.method !== 'POST') throw err(405, 'Méthode non permise');
     const b = await jsonBody(req);
@@ -25,6 +26,15 @@ module.exports = async (req, res) => {
       if (email && !EMAIL.test(email)) throw err(400, 'Adresse e-mail invalide');
       me.email = email; await saveUser(me);
       return res.json({ ok: true, user: publicUser(me) });
+    }
+    if (b.action === 'botkey') {
+      const me = await requireUser(req, 'direction');
+      return res.json({ ok: true, key: await newBotKey(me) });
+    }
+    if (b.action === 'botkey-off') {
+      await requireUser(req, 'direction');
+      await redis('DEL', 'botkey');
+      return res.json({ ok: true });
     }
     if (b.action === 'invite') {
       await requireUser(req, 'direction');
