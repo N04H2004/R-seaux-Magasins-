@@ -1,8 +1,8 @@
 {
- "updated": "2026-11-23",
+ "updated": "2026-11-30",
  "period": {
-  "start": "2026-10-24",
-  "end": "2026-11-22"
+  "start": "2026-10-31",
+  "end": "2026-11-29"
  },
  "source": "Instagram Insights (API Meta)",
  "stores": [
@@ -12,64 +12,15 @@
    "handle": "netto.temple",
    "place": "Place Fontaine du Temple, Nice",
    "brand": "netto",
-   "followers": 107,
+   "followers": 106,
    "mediaCount": 21,
    "compare": {
-    "views": 3160,
-    "viewsPrev": 4376,
-    "engaged": 72,
-    "engagedPrev": 86
+    "views": 3100,
+    "viewsPrev": 3894,
+    "engaged": 71,
+    "engagedPrev": 85
    },
    "daily": [
-    {
-     "date": "2026-10-24",
-     "followers": 0,
-     "reach": 9,
-     "views": 79,
-     "engaged": 1
-    },
-    {
-     "date": "2026-10-25",
-     "followers": 0,
-     "reach": 6,
-     "views": 44,
-     "engaged": 2
-    },
-    {
-     "date": "2026-10-26",
-     "followers": 0,
-     "reach": 6,
-     "views": 43,
-     "engaged": 0
-    },
-    {
-     "date": "2026-10-27",
-     "followers": 1,
-     "reach": 6,
-     "views": 94,
-     "engaged": 1
-    },
-    {
-     "date": "2026-10-28",
-     "followers": 0,
-     "reach": 3,
-     "views": 31,
-     "engaged": 0
-    },
-    {
-     "date": "2026-10-29",
-     "followers": 0,
-     "reach": 3,
-     "views": 24,
-     "engaged": 1
-    },
-    {
-     "date": "2026-10-30",
-     "followers": 0,
-     "reach": 2,
-     "views": 51,
-     "engaged": 1
-    },
     {
      "date": "2026-10-31",
      "followers": 1,
@@ -226,10 +177,59 @@
     },
     {
      "date": "2026-11-22",
-     "followers": null,
-     "reach": 0,
+     "followers": 0,
+     "reach": 4,
      "views": 38,
      "engaged": 3
+    },
+    {
+     "date": "2026-11-23",
+     "followers": 0,
+     "reach": 5,
+     "views": 32,
+     "engaged": 0
+    },
+    {
+     "date": "2026-11-24",
+     "followers": 0,
+     "reach": 4,
+     "views": 19,
+     "engaged": 0
+    },
+    {
+     "date": "2026-11-25",
+     "followers": 0,
+     "reach": 24,
+     "views": 28,
+     "engaged": 0
+    },
+    {
+     "date": "2026-11-26",
+     "followers": 0,
+     "reach": 16,
+     "views": 103,
+     "engaged": 1
+    },
+    {
+     "date": "2026-11-27",
+     "followers": 0,
+     "reach": 18,
+     "views": 55,
+     "engaged": 1
+    },
+    {
+     "date": "2026-11-28",
+     "followers": 0,
+     "reach": 7,
+     "views": 57,
+     "engaged": 0
+    },
+    {
+     "date": "2026-11-29",
+     "followers": null,
+     "reach": 0,
+     "views": 12,
+     "engaged": 0
     }
    ],
    "posts": [
@@ -238,24 +238,24 @@
      "time": "2026-11-05 14:11",
      "format": "Reel",
      "title": "Espace sport et coach pour l'équipe",
-     "views": 921,
-     "reach": 512,
-     "interactions": 62,
+     "views": 1005,
+     "reach": 553,
+     "interactions": 63,
      "likes": 44,
      "comments": 3,
      "saves": 2,
-     "shares": 12,
+     "shares": 13,
      "link": "https://www.instagram.com/reel/DfXG9AAOA32/",
-     "watch": 19.1,
-     "skip": 61.2
+     "watch": 19.5,
+     "skip": 59.5
     },
     {
      "id": "18492967363107994",
      "time": "2026-11-02 18:17",
      "format": "Photo",
      "title": "Netto's zombies : Halloween en magasin",
-     "views": 530,
-     "reach": 220,
+     "views": 549,
+     "reach": 224,
      "interactions": 35,
      "likes": 24,
      "comments": 2,
@@ -270,8 +270,8 @@
      "time": "2026-11-05 09:57",
      "format": "Carrousel",
      "title": "Halloween avec l'équipe Netto",
-     "views": 511,
-     "reach": 186,
+     "views": 533,
+     "reach": 189,
      "interactions": 30,
      "likes": 24,
      "comments": 0,
@@ -286,16 +286,16 @@
      "time": "2026-10-22 10:21",
      "format": "Reel",
      "title": "Octobre Rose : l'équipe mobilisée",
-     "views": 496,
-     "reach": 323,
+     "views": 500,
+     "reach": 327,
      "interactions": 29,
      "likes": 23,
      "comments": 2,
      "saves": 2,
      "shares": 1,
      "link": "https://www.instagram.com/reel/Deyilycu-UZ/",
-     "watch": 14,
-     "skip": 54.8
+     "watch": 14.1,
+     "skip": 54.6
     },
     {
      "id": "18123850891911285",
@@ -318,46 +318,30 @@
      "time": "2026-10-21 14:19",
      "format": "Reel",
      "title": "Gratin de rösti à la mimolette",
-     "views": 256,
-     "reach": 166,
+     "views": 260,
+     "reach": 168,
      "interactions": 6,
      "likes": 6,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/DewZD-dO5qf/",
-     "watch": 2.8,
-     "skip": 87.1
+     "watch": 2.7,
+     "skip": 87.3
     },
     {
      "id": "18142088107520488",
      "time": "2026-09-30 11:45",
      "format": "Carrousel",
      "title": "Recette n°4 : croque-monsieur gourmand",
-     "views": 217,
-     "reach": 63,
+     "views": 218,
+     "reach": 64,
      "interactions": 10,
      "likes": 10,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/p/Dd6C0b_DukP/",
-     "watch": null,
-     "skip": null
-    },
-    {
-     "id": "18137681068722180",
-     "time": "2026-09-17 11:23",
-     "format": "Carrousel",
-     "title": "Recette n°2 : poêlée de bœuf haché",
-     "views": 195,
-     "reach": 58,
-     "interactions": 11,
-     "likes": 10,
-     "comments": 0,
-     "saves": 1,
-     "shares": 0,
-     "link": "https://www.instagram.com/p/DdYh9zLjpPe/",
      "watch": null,
      "skip": null
     },
@@ -422,7 +406,7 @@
      "saves": 0,
      "shares": 1,
      "link": "https://www.instagram.com/reel/Dd4XWNxO83A/",
-     "watch": 5.5,
+     "watch": 5.4,
      "skip": 68.8
     },
     {
@@ -430,8 +414,8 @@
      "time": "2026-11-20 23:29",
      "format": "Photo",
      "title": "Photo sans légende (20 novembre)",
-     "views": 74,
-     "reach": 36,
+     "views": 94,
+     "reach": 48,
      "interactions": 5,
      "likes": 5,
      "comments": 0,
@@ -444,30 +428,30 @@
    ],
    "audience": {
     "hours": [
-     13,
-     8,
+     15,
+     8.2,
+     4.8,
+     3.6,
      4.2,
-     3.8,
-     4.3,
-     6.3,
-     9.5,
-     17.2,
-     21.7,
-     25.3,
-     26.7,
-     24.8,
-     30.8,
-     29.7,
-     28.7,
-     28.5,
-     31,
+     6.6,
+     9.4,
+     17.8,
+     22.2,
+     29.4,
+     27.4,
      30,
-     30.7,
+     29,
+     32.2,
+     32.8,
+     26.6,
      31.2,
-     34.3,
-     35.7,
      31.2,
-     21.3
+     35.2,
+     31.4,
+     33.4,
+     32.4,
+     28.4,
+     21.4
     ],
     "ages": [
      [
@@ -484,7 +468,7 @@
      ],
      [
       "35-44",
-      23
+      22
      ],
      [
       "45-54",
@@ -502,7 +486,7 @@
     "cities": [
      [
       "Nice",
-      57
+      58
      ],
      [
       "Paris",
@@ -517,53 +501,53 @@
       3
      ],
      [
-      "Hyères",
-      3
+      "Muret",
+      2
      ],
      [
       "Marseille",
       2
      ],
      [
-      "Angers",
-      1
+      "Hyères",
+      2
      ],
      [
-      "Muret",
+      "Angers",
       1
      ]
     ]
    },
    "summary": [
-    "Le compte atteint 107 abonnés, avec 14 nouveaux abonnés sur la période : l'objectif de novembre (107) est déjà atteint.",
-    "Le Reel de l'espace sport avec le coach (5 novembre) reste le meilleur contenu : 921 vues, 12 partages et 19 s de visionnage moyen, et il a porté la meilleure journée, à 1 361 vues.",
-    "Les contenus avec l'équipe dominent : la photo des zombies d'Halloween (530 vues, 8 partages) et le carrousel Halloween (511 vues) suivent. La seule publication depuis, une photo sans légende le 20 novembre, reste à 74 vues.",
-    "Seulement 4 publications en 30 jours : les vues reculent (3 160 contre 4 376) et la dernière semaine (16-22 novembre) n'en totalise que 239."
+    "Le compte est à 106 abonnés, avec 13 nouveaux abonnés sur la période, mais aucun gagné la dernière semaine (23-29 novembre) : l'objectif de novembre (107) se joue à un abonné.",
+    "Le Reel de l'espace sport avec le coach (5 novembre) reste le meilleur contenu : 1 005 vues, 13 partages et 19,5 s de visionnage moyen, et il a porté la meilleure journée, à 1 361 vues.",
+    "Les contenus avec l'équipe dominent : la photo des zombies d'Halloween (549 vues, 8 partages) et le carrousel Halloween (533 vues) suivent. La photo sans légende du 20 novembre reste à 94 vues.",
+    "Aucune publication depuis le 20 novembre et 4 seulement en 30 jours : les vues reculent de 20 % (3 100 contre 3 894) et la dernière semaine n'en totalise que 306."
    ],
    "recos": [
     [
-     "Publier au moins 4 fois par semaine",
-     "L'objectif de novembre est de 17 publications, et il y en a 4 au 22 novembre. Il ne sera pas atteint, mais un post par jour ouvré d'ici le 30 permet de finir le mois proprement et de préparer décembre."
+     "Reprendre la publication dès cette semaine",
+     "Rien n'a été publié depuis le 20 novembre et novembre finit à 4 publications pour un objectif de 17. Programme 4 posts par semaine pour décembre, à commencer par lundi et mardi."
     ],
     [
      "Faire de l'équipe une série",
-     "Le Reel sport avec le coach a fait 921 vues et 12 partages, Halloween plus de 500 vues. Lance un rendez-vous « coulisses de l'équipe » chaque semaine."
+     "Le Reel sport avec le coach a fait 1 005 vues et 13 partages, les deux posts Halloween plus de 530 vues chacun. Lance un rendez-vous « coulisses de l'équipe » chaque semaine."
+    ],
+    [
+     "Préparer les fêtes en Reel",
+     "Décembre arrive : arrivages de Noël, idées de repas de fête, l'équipe qui décore le magasin. Ce sont des Reels faciles à tourner qui prolongent le succès des contenus d'équipe."
     ],
     [
      "Toujours écrire une légende",
-     "La photo du 20 novembre, publiée sans texte vers 23 h 30, n'a fait que 74 vues. Une phrase, un emoji et un appel à l'action suffisent, et publie plutôt en début de soirée."
+     "La photo du 20 novembre, publiée sans texte vers 23 h 30, n'a fait que 94 vues. Une phrase, un emoji et une question suffisent."
     ],
     [
      "Publier en soirée",
-     "Tes abonnés sont le plus connectés entre 19 h et 22 h. Programme les Reels vers 18 h 30 - 19 h."
-    ],
-    [
-     "Faire des stories les jours sans post",
-     "Entre le 14 et le 22 novembre, les vues sont restées entre 7 et 57 par jour. Quelques stories (arrivages, promos du jour, coulisses) gardent le lien entre deux posts."
+     "Tes abonnés sont le plus connectés entre 18 h et 21 h. Programme les Reels vers 18 h, pas en fin de soirée."
     ],
     [
      "Demander l'action",
-     "Les partages marchent (12 sur le Reel sport, 8 sur les zombies) mais il n'y a eu que 3 enregistrements sur les 4 publications. Termine chaque vidéo par « Enregistre-la » ou « Tague la personne avec qui tu viendrais »."
+     "Les partages marchent (13 sur le Reel sport, 8 sur les zombies) mais il n'y a eu que 3 enregistrements sur les 4 publications de novembre. Termine chaque vidéo par « Enregistre-la » ou « Tague la personne avec qui tu viendrais »."
     ]
    ],
    "months": [
@@ -606,14 +590,14 @@
     {
      "month": "2026-11",
      "status": "in_progress",
-     "through": "2026-11-22",
+     "through": "2026-11-29",
      "actual": {
       "posts": 4,
-      "views": 2768,
-      "engaged": 69,
-      "topReel": 921,
-      "followers": 107,
-      "watch": 19.1,
+      "views": 3074,
+      "engaged": 71,
+      "topReel": 1005,
+      "followers": 106,
+      "watch": 19.5,
       "reels": 1
      },
      "goals": {
@@ -633,64 +617,15 @@
    "handle": "intermarche.cessole",
    "place": "143 boulevard de Cessole, Nice",
    "brand": "intermarche",
-   "followers": 241,
-   "mediaCount": 36,
+   "followers": 268,
+   "mediaCount": 40,
    "compare": {
-    "views": 8427,
-    "viewsPrev": 12586,
-    "engaged": 117,
-    "engagedPrev": 167
+    "views": 22240,
+    "viewsPrev": 10419,
+    "engaged": 451,
+    "engagedPrev": 146
    },
    "daily": [
-    {
-     "date": "2026-10-24",
-     "followers": 0,
-     "reach": 92,
-     "views": 490,
-     "engaged": 15
-    },
-    {
-     "date": "2026-10-25",
-     "followers": 0,
-     "reach": 305,
-     "views": 311,
-     "engaged": 19
-    },
-    {
-     "date": "2026-10-26",
-     "followers": 0,
-     "reach": 94,
-     "views": 505,
-     "engaged": 21
-    },
-    {
-     "date": "2026-10-27",
-     "followers": 0,
-     "reach": 21,
-     "views": 281,
-     "engaged": 9
-    },
-    {
-     "date": "2026-10-28",
-     "followers": 1,
-     "reach": 81,
-     "views": 75,
-     "engaged": 4
-    },
-    {
-     "date": "2026-10-29",
-     "followers": 0,
-     "reach": 85,
-     "views": 276,
-     "engaged": 3
-    },
-    {
-     "date": "2026-10-30",
-     "followers": 1,
-     "reach": 24,
-     "views": 235,
-     "engaged": 13
-    },
     {
      "date": "2026-10-31",
      "followers": 1,
@@ -828,7 +763,7 @@
      "date": "2026-11-19",
      "followers": 1,
      "reach": 48,
-     "views": 135,
+     "views": 136,
      "engaged": 7
     },
     {
@@ -847,52 +782,149 @@
     },
     {
      "date": "2026-11-22",
-     "followers": null,
-     "reach": 0,
+     "followers": 0,
+     "reach": 14,
      "views": 185,
      "engaged": 9
+    },
+    {
+     "date": "2026-11-23",
+     "followers": 0,
+     "reach": 10,
+     "views": 39,
+     "engaged": 1
+    },
+    {
+     "date": "2026-11-24",
+     "followers": 0,
+     "reach": 10,
+     "views": 17,
+     "engaged": 1
+    },
+    {
+     "date": "2026-11-25",
+     "followers": 9,
+     "reach": 1164,
+     "views": 247,
+     "engaged": 1
+    },
+    {
+     "date": "2026-11-26",
+     "followers": 6,
+     "reach": 2170,
+     "views": 2527,
+     "engaged": 90
+    },
+    {
+     "date": "2026-11-27",
+     "followers": 11,
+     "reach": 4645,
+     "views": 3702,
+     "engaged": 97
+    },
+    {
+     "date": "2026-11-28",
+     "followers": 0,
+     "reach": 2115,
+     "views": 6477,
+     "engaged": 163
+    },
+    {
+     "date": "2026-11-29",
+     "followers": null,
+     "reach": 0,
+     "views": 2976,
+     "engaged": 133
     }
    ],
    "posts": [
+    {
+     "id": "18360676504175286",
+     "time": "2026-11-28 12:19",
+     "format": "Reel",
+     "title": "Galettes du Loup : qui aura la fève ?",
+     "views": 7491,
+     "reach": 6103,
+     "interactions": 330,
+     "likes": 197,
+     "comments": 52,
+     "saves": 14,
+     "shares": 57,
+     "link": "https://www.instagram.com/reel/DgSIPfdRI4P/",
+     "watch": 10.3,
+     "skip": 43.9
+    },
+    {
+     "id": "18117012107158614",
+     "time": "2026-11-26 13:33",
+     "format": "Reel",
+     "title": "Le Loup, le Mal-aimé arrive en rayon",
+     "views": 3554,
+     "reach": 2580,
+     "interactions": 216,
+     "likes": 158,
+     "comments": 9,
+     "saves": 8,
+     "shares": 36,
+     "link": "https://www.instagram.com/reel/DgNGeoahAwD/",
+     "watch": 20.3,
+     "skip": 39.2
+    },
+    {
+     "id": "18123694297752433",
+     "time": "2026-11-27 13:43",
+     "format": "Reel",
+     "title": "Les sapins sont arrivés en magasin",
+     "views": 2232,
+     "reach": 1718,
+     "interactions": 79,
+     "likes": 62,
+     "comments": 2,
+     "saves": 1,
+     "shares": 8,
+     "link": "https://www.instagram.com/reel/DgPtHxMRP0K/",
+     "watch": 11,
+     "skip": 46.8
+    },
     {
      "id": "18092759651416284",
      "time": "2026-09-26 09:42",
      "format": "Reel",
      "title": "La Tribu Intermarché",
-     "views": 1344,
-     "reach": 498,
-     "interactions": 137,
-     "likes": 75,
+     "views": 1382,
+     "reach": 513,
+     "interactions": 136,
+     "likes": 74,
      "comments": 14,
      "saves": 4,
      "shares": 39,
      "link": "https://www.instagram.com/reel/DdvhZjXsi6m/",
-     "watch": 29.5,
-     "skip": 57.7
+     "watch": 29.2,
+     "skip": 58
     },
     {
      "id": "17872887045638542",
      "time": "2026-10-05 19:50",
      "format": "Reel",
      "title": "Panier apéro à moins de 10 €",
-     "views": 1163,
-     "reach": 683,
+     "views": 1205,
+     "reach": 707,
      "interactions": 58,
      "likes": 43,
      "comments": 1,
      "saves": 0,
      "shares": 13,
      "link": "https://www.instagram.com/reel/DeHx4vrsAfb/",
-     "watch": 15.9,
-     "skip": 59.1
+     "watch": 15.6,
+     "skip": 59.8
     },
     {
      "id": "18150605239556844",
      "time": "2026-10-06 18:31",
      "format": "Reel",
      "title": "Dégustation du croustillant du traiteur asiatique",
-     "views": 1065,
-     "reach": 636,
+     "views": 1102,
+     "reach": 660,
      "interactions": 66,
      "likes": 42,
      "comments": 1,
@@ -900,49 +932,65 @@
      "shares": 22,
      "link": "https://www.instagram.com/reel/DeKNrRVMTuJ/",
      "watch": 16.3,
-     "skip": 56.4
+     "skip": 56.7
     },
     {
      "id": "17957039604080610",
      "time": "2026-10-01 14:51",
      "format": "Reel",
      "title": "Réunion annuelle : Objectif 2027",
-     "views": 1036,
-     "reach": 466,
+     "views": 1083,
+     "reach": 490,
      "interactions": 48,
      "likes": 42,
      "comments": 0,
      "saves": 0,
      "shares": 4,
      "link": "https://www.instagram.com/reel/Dd880XSMH5v/",
-     "watch": 19.7,
-     "skip": 48.7
+     "watch": 19.6,
+     "skip": 48.2
     },
     {
      "id": "18109009073269662",
      "time": "2026-10-08 16:42",
      "format": "Reel",
      "title": "À la rencontre de nos collaborateurs",
-     "views": 1014,
-     "reach": 530,
+     "views": 1064,
+     "reach": 555,
      "interactions": 45,
      "likes": 38,
      "comments": 2,
      "saves": 0,
      "shares": 4,
      "link": "https://www.instagram.com/reel/DePK_6jML19/",
-     "watch": 20.9,
-     "skip": 61.5
+     "watch": 20.4,
+     "skip": 60.8
+    },
+    {
+     "id": "17906811162356373",
+     "time": "2026-11-07 10:20",
+     "format": "Photo",
+     "title": "Anti-gaspi avec HopHopFood",
+     "views": 883,
+     "reach": 372,
+     "interactions": 31,
+     "likes": 31,
+     "comments": 0,
+     "saves": 0,
+     "shares": 0,
+     "link": "https://www.instagram.com/p/Dfb1-0bMPMK/",
+     "watch": null,
+     "skip": null
     },
     {
      "id": "18222548683345969",
      "time": "2026-11-05 09:54",
      "format": "Carrousel",
      "title": "Halloween : les collègues déguisés",
-     "views": 810,
-     "reach": 309,
-     "interactions": 46,
-     "likes": 42,
+     "views": 882,
+     "reach": 334,
+     "interactions": 47,
+     "likes": 43,
      "comments": 0,
      "saves": 1,
      "shares": 2,
@@ -955,8 +1003,8 @@
      "time": "2026-10-09 09:29",
      "format": "Carrousel",
      "title": "Jogging Rose à Nice",
-     "views": 807,
-     "reach": 246,
+     "views": 844,
+     "reach": 261,
      "interactions": 36,
      "likes": 34,
      "comments": 2,
@@ -967,28 +1015,12 @@
      "skip": null
     },
     {
-     "id": "17906811162356373",
-     "time": "2026-11-07 10:20",
-     "format": "Photo",
-     "title": "Anti-gaspi avec HopHopFood",
-     "views": 806,
-     "reach": 344,
-     "interactions": 31,
-     "likes": 31,
-     "comments": 0,
-     "saves": 0,
-     "shares": 0,
-     "link": "https://www.instagram.com/p/Dfb1-0bMPMK/",
-     "watch": null,
-     "skip": null
-    },
-    {
      "id": "18113204197834823",
      "time": "2026-09-25 12:13",
      "format": "Reel",
      "title": "POV : les courses qui dérapent",
-     "views": 765,
-     "reach": 468,
+     "views": 790,
+     "reach": 479,
      "interactions": 27,
      "likes": 21,
      "comments": 0,
@@ -996,65 +1028,49 @@
      "shares": 4,
      "link": "https://www.instagram.com/reel/DdtN7xXsdTH/",
      "watch": 9.1,
-     "skip": 44.9
+     "skip": 44.7
     },
     {
      "id": "17886080949652618",
      "time": "2026-10-26 19:42",
      "format": "Reel",
      "title": "Panier à 10 € version Halloween",
-     "views": 677,
-     "reach": 433,
+     "views": 729,
+     "reach": 469,
      "interactions": 30,
      "likes": 27,
      "comments": 0,
      "saves": 0,
      "shares": 2,
      "link": "https://www.instagram.com/reel/De98NsFxGVu/",
-     "watch": 14.9,
-     "skip": 58.4
+     "watch": 14.6,
+     "skip": 58.6
     },
     {
      "id": "17938720215391703",
      "time": "2026-10-24 21:40",
      "format": "Reel",
      "title": "Nouvelles baguettes goûtées par les clients",
-     "views": 649,
-     "reach": 346,
+     "views": 695,
+     "reach": 372,
      "interactions": 38,
      "likes": 34,
      "comments": 1,
      "saves": 0,
      "shares": 2,
      "link": "https://www.instagram.com/reel/De45Pa8xAYg/",
-     "watch": 19.8,
-     "skip": 56.2
-    },
-    {
-     "id": "18118045889019771",
-     "time": "2026-09-29 02:25",
-     "format": "Reel",
-     "title": "Panier veggie et bio à moins de 10 €",
-     "views": 637,
-     "reach": 346,
-     "interactions": 35,
-     "likes": 29,
-     "comments": 0,
-     "saves": 0,
-     "shares": 4,
-     "link": "https://www.instagram.com/reel/Dd1o5vvs_jI/",
-     "watch": 15.5,
-     "skip": 64.2
+     "watch": 19.5,
+     "skip": 54.8
     },
     {
      "id": "18116387867044144",
      "time": "2026-11-06 10:46",
      "format": "Carrousel",
      "title": "Collecte de la Banque Alimentaire",
-     "views": 615,
-     "reach": 193,
-     "interactions": 30,
-     "likes": 26,
+     "views": 678,
+     "reach": 212,
+     "interactions": 31,
+     "likes": 27,
      "comments": 1,
      "saves": 1,
      "shares": 2,
@@ -1063,108 +1079,140 @@
      "skip": null
     },
     {
-     "id": "18123698134906949",
-     "time": "2026-10-12 20:10",
+     "id": "18118045889019771",
+     "time": "2026-09-29 02:25",
      "format": "Reel",
-     "title": "Brunch gourmand à moins de 10 €",
-     "views": 557,
-     "reach": 330,
-     "interactions": 31,
+     "title": "Panier veggie et bio à moins de 10 €",
+     "views": 664,
+     "reach": 363,
+     "interactions": 35,
      "likes": 29,
      "comments": 0,
      "saves": 0,
-     "shares": 1,
-     "link": "https://www.instagram.com/reel/DeZ2A6Esg6E/",
-     "watch": 15.4,
-     "skip": 60.9
+     "shares": 4,
+     "link": "https://www.instagram.com/reel/Dd1o5vvs_jI/",
+     "watch": 15,
+     "skip": 65
     },
     {
      "id": "18036716135664796",
      "time": "2026-11-09 19:33",
      "format": "Reel",
      "title": "Makis maison, panier à moins de 10 €",
-     "views": 540,
-     "reach": 384,
-     "interactions": 20,
-     "likes": 20,
+     "views": 611,
+     "reach": 413,
+     "interactions": 21,
+     "likes": 21,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/Dfh-6QzMRg9/",
-     "watch": 10.7,
-     "skip": 61.8
+     "watch": 10.6,
+     "skip": 60.5
+    },
+    {
+     "id": "18123698134906949",
+     "time": "2026-10-12 20:10",
+     "format": "Reel",
+     "title": "Brunch gourmand à moins de 10 €",
+     "views": 596,
+     "reach": 350,
+     "interactions": 31,
+     "likes": 29,
+     "comments": 0,
+     "saves": 0,
+     "shares": 1,
+     "link": "https://www.instagram.com/reel/DeZ2A6Esg6E/",
+     "watch": 15.2,
+     "skip": 61.1
     },
     {
      "id": "18267985204305668",
      "time": "2026-10-02 19:48",
      "format": "Reel",
      "title": "Le hasard fait les courses (roue)",
-     "views": 524,
-     "reach": 316,
+     "views": 557,
+     "reach": 337,
      "interactions": 24,
      "likes": 18,
      "comments": 0,
      "saves": 0,
      "shares": 5,
      "link": "https://www.instagram.com/reel/DeACiPPsjCa/",
-     "watch": 13.2,
-     "skip": 64.6
+     "watch": 12.6,
+     "skip": 64.9
     },
     {
      "id": "18039170216835343",
      "time": "2026-09-21 11:00",
      "format": "Reel",
      "title": "Panier à 9,98 € : environ 6 repas",
-     "views": 514,
-     "reach": 302,
+     "views": 533,
+     "reach": 310,
      "interactions": 23,
      "likes": 21,
      "comments": 0,
      "saves": 0,
      "shares": 1,
      "link": "https://www.instagram.com/reel/DdiyVNZM3U4/",
-     "watch": 12.9,
-     "skip": 68.7
+     "watch": 12.7,
+     "skip": 69
     },
     {
-     "id": "17933577702401217",
-     "time": "2026-09-24 14:22",
+     "id": "18135624796827768",
+     "time": "2026-11-27 18:21",
      "format": "Reel",
-     "title": "3 articles, 1 rayon : défi courses",
-     "views": 447,
-     "reach": 236,
-     "interactions": 26,
-     "likes": 23,
-     "comments": 2,
+     "title": "Dégustation de kiwis rouges avec Viviane",
+     "views": 514,
+     "reach": 300,
+     "interactions": 31,
+     "likes": 27,
+     "comments": 0,
      "saves": 0,
-     "shares": 1,
-     "link": "https://www.instagram.com/reel/Ddq35KGMqng/",
-     "watch": 14.8,
-     "skip": 71.8
+     "shares": 2,
+     "link": "https://www.instagram.com/reel/DgQMtJOsScn/",
+     "watch": 16.2,
+     "skip": 57.5
     },
     {
      "id": "18018634421733056",
      "time": "2026-09-26 11:47",
      "format": "Reel",
      "title": "Raclette, tartiflette, Mont d'Or",
-     "views": 445,
-     "reach": 194,
+     "views": 473,
+     "reach": 205,
      "interactions": 24,
      "likes": 22,
      "comments": 0,
      "saves": 0,
      "shares": 1,
      "link": "https://www.instagram.com/reel/DdvvyFQM2-L/",
-     "watch": 6.6,
-     "skip": 62.8
+     "watch": 6.5,
+     "skip": 63.7
+    },
+    {
+     "id": "17933577702401217",
+     "time": "2026-09-24 14:22",
+     "format": "Reel",
+     "title": "3 articles, 1 rayon : défi courses",
+     "views": 467,
+     "reach": 246,
+     "interactions": 26,
+     "likes": 23,
+     "comments": 2,
+     "saves": 0,
+     "shares": 1,
+     "link": "https://www.instagram.com/reel/Ddq35KGMqng/",
+     "watch": 14.2,
+     "skip": 72.6
     },
     {
      "id": "17896326705405892",
      "time": "2026-09-30 11:50",
      "format": "Carrousel",
      "title": "Recette : pâtes Boursin et lardons",
-     "views": 369,
-     "reach": 116,
+     "views": 391,
+     "reach": 125,
      "interactions": 15,
      "likes": 14,
      "comments": 1,
@@ -1179,8 +1227,8 @@
      "time": "2026-09-23 14:59",
      "format": "Carrousel",
      "title": "Recette : fajitas au bœuf",
-     "views": 369,
-     "reach": 111,
+     "views": 384,
+     "reach": 117,
      "interactions": 22,
      "likes": 22,
      "comments": 0,
@@ -1195,74 +1243,90 @@
      "time": "2026-09-29 20:15",
      "format": "Reel",
      "title": "Celsius débarque",
-     "views": 343,
-     "reach": 164,
+     "views": 366,
+     "reach": 179,
      "interactions": 15,
      "likes": 13,
      "comments": 1,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/Dd4YGy6MMGw/",
-     "watch": 5.2,
-     "skip": 73.8
+     "watch": 4.9,
+     "skip": 75.5
     },
     {
      "id": "18072811895481822",
      "time": "2026-09-22 15:08",
      "format": "Reel",
      "title": "Shots Yumi",
-     "views": 322,
-     "reach": 150,
+     "views": 340,
+     "reach": 159,
      "interactions": 17,
      "likes": 17,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/DdlzmBtsaz0/",
-     "watch": 5.7,
-     "skip": 72.2
+     "watch": 5.4,
+     "skip": 73.9
     },
     {
      "id": "18134274196708723",
      "time": "2026-10-07 14:46",
      "format": "Reel",
      "title": "Raviolis gratinés tomate-mozzarella",
-     "views": 302,
-     "reach": 145,
+     "views": 332,
+     "reach": 162,
      "interactions": 10,
      "likes": 10,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/DeMZCPcsjcL/",
-     "watch": 4.8,
-     "skip": 75.5
+     "watch": 4.5,
+     "skip": 76.4
+    },
+    {
+     "id": "18142962931634688",
+     "time": "2026-11-26 10:59",
+     "format": "Reel",
+     "title": "Rouelle de porc à 2,89 €",
+     "views": 319,
+     "reach": 185,
+     "interactions": 6,
+     "likes": 5,
+     "comments": 0,
+     "saves": 0,
+     "shares": 1,
+     "link": "https://www.instagram.com/reel/DgM1riMujGX/",
+     "watch": 4.1,
+     "skip": 78.6
     },
     {
      "id": "18079502660397067",
      "time": "2026-10-21 14:17",
      "format": "Reel",
      "title": "Tortellini gratinés jambon-raclette",
-     "views": 280,
-     "reach": 133,
+     "views": 317,
+     "reach": 153,
      "interactions": 9,
      "likes": 9,
      "comments": 0,
      "saves": 0,
      "shares": 0,
      "link": "https://www.instagram.com/reel/DewY4PEsOt6/",
-     "watch": 4,
-     "skip": 73.3
+     "watch": 3.7,
+     "skip": 75.7
     },
     {
      "id": "18058781984803080",
      "time": "2026-11-22 08:46",
      "format": "Photo",
      "title": "Merci : 2 600 repas pour la Banque Alimentaire",
-     "views": 152,
-     "reach": 67,
-     "interactions": 11,
-     "likes": 10,
+     "views": 273,
+     "reach": 116,
+     "interactions": 16,
+     "likes": 15,
      "comments": 1,
      "saves": 0,
      "shares": 0,
@@ -1275,10 +1339,10 @@
      "time": "2026-11-20 23:30",
      "format": "Photo",
      "title": "Photo sans légende (20 novembre)",
-     "views": 133,
-     "reach": 60,
-     "interactions": 10,
-     "likes": 10,
+     "views": 228,
+     "reach": 94,
+     "interactions": 12,
+     "likes": 12,
      "comments": 0,
      "saves": 0,
      "shares": 0,
@@ -1289,77 +1353,73 @@
    ],
    "audience": {
     "hours": [
-     27.5,
-     17.3,
-     11.2,
-     7.5,
-     6.3,
-     11.7,
-     22.3,
+     27.8,
+     15.5,
+     9.7,
+     6.7,
+     8.7,
+     16,
+     26.5,
      38.8,
-     46.5,
-     56.7,
-     54.5,
-     54.8,
-     60.7,
+     51.2,
+     57.3,
+     52,
+     53.7,
+     58.8,
      62.3,
-     55.2,
-     57.2,
-     65.2,
+     63.5,
+     56.5,
      61.2,
-     67.7,
-     64.7,
-     69.2,
-     69.5,
-     61,
+     66.2,
+     73.2,
+     67.8,
+     73.8,
+     71.5,
+     59.7,
      45.2
     ],
     "ages": [
      [
       "13-17",
-      2
+      3
      ],
      [
       "18-24",
-      33
+      39
      ],
      [
       "25-34",
-      68
+      70
      ],
      [
       "35-44",
-      52
+      51
      ],
      [
       "45-54",
-      46
+      51
      ],
      [
       "55-64",
-      27
+      31
      ],
      [
       "65+",
-      12
+      14
      ]
     ],
     "cities": [
      [
       "Nice",
-      123
+      128
      ],
      [
       "Paris",
-      5
+      6
      ],
      [
       "Abidjan",
       4
-     ],
-     [
-      "Clichy",
-      2
      ],
      [
       "Toulouse",
@@ -1374,45 +1434,49 @@
       2
      ],
      [
+      "Tunis",
+      2
+     ],
+     [
       "Antony",
       2
      ]
     ]
    },
    "summary": [
-    "Les vues reculent d'un tiers (8 427 contre 12 586) : 8 publications en 30 jours, dont seulement 3 Reels.",
-    "Halloween avec l'équipe (carrousel du 5 novembre) est le contenu le plus vu de la période (810 vues) et a porté la meilleure journée, à 1 790 vues ; la photo anti-gaspillage du 7 novembre suit de près avec 806 vues.",
-    "Les Reels des baguettes goûtées par les clients et du panier Halloween retiennent le mieux (20 s et 15 s de visionnage moyen) ; celui des makis tient 11 s pour 540 vues.",
-    "Novembre avance lentement : 6 publications au 22, deux photos seulement depuis le 9 (dont le merci à la Banque Alimentaire, 152 vues), et le meilleur Reel du mois (makis, 540 vues) reste loin du seuil de 2 590 vues du « Reel qui perce »."
+    "Les vues font plus que doubler (22 240 contre 10 419) et les interactions triplent (451 contre 146), portées par la dernière semaine : 5 Reels et 15 985 vues du 23 au 29 novembre.",
+    "Le Reel des galettes du Loup (28 novembre) est le meilleur contenu du compte : 7 491 vues, 6 103 comptes touchés, 52 commentaires et 57 partages. Il dépasse largement le seuil de 2 590 vues du « Reel qui perce » et a porté la meilleure journée, à 6 477 vues.",
+    "L'arrivée du Loup, le Mal-aimé en rayon suit avec 3 554 vues et 20,3 s de visionnage moyen, le meilleur de la période, puis les sapins (2 232 vues). La rouelle de porc à 2,89 € reste à 319 vues et 4,1 s.",
+    "Le compte gagne 26 abonnés en une semaine et atteint 268, encore loin des 362 visés fin novembre ; novembre compte 11 publications pour un objectif de 17."
    ],
    "recos": [
     [
-     "Reprendre le rythme",
-     "L'objectif de novembre est de 17 publications, et il y en a 6 au 22 novembre. Il ne sera pas atteint : publie chaque jour ouvré d'ici le 30 et programme 4 posts par semaine pour décembre."
+     "Garder le rythme de la dernière semaine",
+     "Avec 5 Reels du 23 au 29 novembre, le compte a fait 15 985 vues et gagné 26 abonnés. Vise au moins 4 publications par semaine en décembre, avec une majorité de Reels."
     ],
     [
-     "Faire de l'équipe le cœur du compte",
-     "Halloween avec les collègues (810 vues) est le contenu le plus vu de la période. Garde un rendez-vous fixe chaque semaine avec l'équipe."
+     "Poser une question qui fait commenter",
+     "« Qui va avoir la fève ? » a déclenché 52 commentaires sur le Reel des galettes. Termine chaque Reel par une question simple à laquelle on répond en un mot."
     ],
     [
-     "Raconter les engagements du magasin",
-     "La photo sur les invendus donnés (806 vues) et la Banque Alimentaire (615 vues) ont bien marché. Le bilan de 2 600 repas mérite un Reel avec l'équipe et les bénévoles, pas seulement une photo."
+     "Surfer sur les nouveautés qui intriguent",
+     "Les deux Reels du Loup, le Mal-aimé totalisent plus de 11 000 vues. Fais pareil avec les nouveautés de Noël : un personnage, une surprise, une révélation en rayon."
     ],
     [
-     "Faire goûter les clients",
-     "Les baguettes goûtées par des clients tiennent 20 s de visionnage moyen, le meilleur de la période. Reproduis le format avec chaque nouveauté."
+     "Montrer les coulisses de l'installation",
+     "Les sapins installés par l'équipe ont fait 2 232 vues. Les décorations de Noël, les arrivages de chocolats ou la mise en place du rayon fêtes se prêtent au même format."
     ],
     [
-     "Viser un Reel qui perce par mois",
-     "Pour dépasser 2 590 vues, reprends un son ou un format tendance, mise sur l'humour, et demande à l'équipe de repartager le Reel en story."
+     "Rendre les bons plans plus vivants",
+     "La rouelle de porc à 2,89 € n'a tenu que 4,1 s en moyenne (319 vues). Mets quelqu'un de l'équipe face caméra et montre une idée de plat en quelques secondes plutôt que le produit seul."
     ],
     [
      "Publier en soirée",
-     "Tes abonnés sont le plus connectés entre 18 h et 22 h. Programme les Reels vers 18 h - 18 h 30, pas vers 23 h 30 comme la photo sans légende du 20 novembre (133 vues)."
+     "Tes abonnés sont le plus connectés entre 18 h et 21 h. Programme les Reels vers 18 h."
     ],
     [
      "Animer le QR code en caisse",
-     "Le compte n'a gagné que 12 abonnés en 30 jours (241), loin des 362 visés fin novembre. Rends le QR code plus visible et associe-le à un petit jeu-concours."
+     "Le compte a gagné 36 abonnés en 30 jours (268) mais reste loin des 362 visés fin novembre. Rends le QR code plus visible et associe-le à un petit jeu-concours de Noël."
     ]
    ],
    "months": [
@@ -1455,15 +1519,15 @@
     {
      "month": "2026-11",
      "status": "in_progress",
-     "through": "2026-11-22",
+     "through": "2026-11-29",
      "actual": {
-      "posts": 6,
-      "views": 6183,
-      "engaged": 97,
-      "topReel": 540,
-      "followers": 241,
-      "watch": 10.7,
-      "reels": 1
+      "posts": 11,
+      "views": 22169,
+      "engaged": 451,
+      "topReel": 7491,
+      "followers": 268,
+      "watch": 12.1,
+      "reels": 6
      },
      "goals": {
       "posts": 17,
@@ -1624,29 +1688,29 @@
     "netto": {
      "views": 2204,
      "followersGained": 5,
-     "followers": 101,
+     "followers": 100,
      "posts": 3,
      "reels": 1,
      "topPost": {
       "id": "18111475139224054",
       "title": "Espace sport et coach pour l'équipe",
       "format": "Reel",
-      "views": 921,
+      "views": 1005,
       "link": "https://www.instagram.com/reel/DfXG9AAOA32/"
      }
     },
     "cessole": {
      "views": 3727,
      "followersGained": 1,
-     "followers": 233,
+     "followers": 234,
      "posts": 3,
      "reels": 0,
      "topPost": {
-      "id": "18222548683345969",
-      "title": "Halloween : les collègues déguisés",
-      "format": "Carrousel",
-      "views": 810,
-      "link": "https://www.instagram.com/p/DfWpkzYEU0n/"
+      "id": "17906811162356373",
+      "title": "Anti-gaspi avec HopHopFood",
+      "format": "Photo",
+      "views": 883,
+      "link": "https://www.instagram.com/p/Dfb1-0bMPMK/"
      }
     }
    }
@@ -1658,7 +1722,7 @@
     "netto": {
      "views": 268,
      "followersGained": 4,
-     "followers": 105,
+     "followers": 104,
      "posts": 0,
      "reels": 0,
      "topPost": null
@@ -1666,14 +1730,14 @@
     "cessole": {
      "views": 1610,
      "followersGained": 5,
-     "followers": 238,
+     "followers": 239,
      "posts": 1,
      "reels": 1,
      "topPost": {
       "id": "18036716135664796",
       "title": "Makis maison, panier à moins de 10 €",
       "format": "Reel",
-      "views": 540,
+      "views": 611,
       "link": "https://www.instagram.com/reel/Dfh-6QzMRg9/"
      }
     }
@@ -1686,29 +1750,57 @@
     "netto": {
      "views": 239,
      "followersGained": 2,
-     "followers": 107,
+     "followers": 106,
      "posts": 1,
      "reels": 0,
      "topPost": {
       "id": "17888772816690365",
       "title": "Photo sans légende (20 novembre)",
       "format": "Photo",
-      "views": 74,
+      "views": 94,
       "link": "https://www.instagram.com/p/Df-uw01Oh1s/"
      }
     },
     "cessole": {
-     "views": 764,
+     "views": 765,
      "followersGained": 3,
-     "followers": 241,
+     "followers": 242,
      "posts": 2,
      "reels": 0,
      "topPost": {
       "id": "18058781984803080",
       "title": "Merci : 2 600 repas pour la Banque Alimentaire",
       "format": "Photo",
-      "views": 152,
+      "views": 273,
       "link": "https://www.instagram.com/p/DgCSxYAMyyF/"
+     }
+    }
+   }
+  },
+  {
+   "start": "2026-11-23",
+   "end": "2026-11-29",
+   "stores": {
+    "netto": {
+     "views": 306,
+     "followersGained": 0,
+     "followers": 106,
+     "posts": 0,
+     "reels": 0,
+     "topPost": null
+    },
+    "cessole": {
+     "views": 15985,
+     "followersGained": 26,
+     "followers": 268,
+     "posts": 5,
+     "reels": 5,
+     "topPost": {
+      "id": "18360676504175286",
+      "title": "Galettes du Loup : qui aura la fève ?",
+      "format": "Reel",
+      "views": 7491,
+      "link": "https://www.instagram.com/reel/DgSIPfdRI4P/"
      }
     }
    }
