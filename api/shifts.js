@@ -7,9 +7,10 @@
 // Status: 'confirmed' (in the timesheet), 'proposed' (by the direction, waiting for the CM), 'declined'.
 // A CM can change a week until Sunday 23:59 Paris time; the direction can change anything at any time.
 const crypto = require('crypto');
-const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, notifyUsers, dayView, MAX_POSTS } = require('./_lib');
+const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, mondayOf, reopenedWeeks, cmLocked, notifyUsers, dayView, MAX_POSTS } = require('./_lib');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const dShort = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const when = (s) => dLong.format(new Date(s.date + 'T12:00:00Z')) + ' de ' + s.start.replace(':', ' h ') + ' à ' + s.end.replace(':', ' h ');
 
@@ -53,7 +54,7 @@ module.exports = async (req, res) => {
       const flat = (await redis('HGETALL', 'days:' + cm.id)) || [];
       const days = {};
       for (let i = 0; i < flat.length; i += 2) if (flat[i] >= from && flat[i] <= to) days[flat[i]] = dayView(JSON.parse(flat[i + 1]));
-      return res.json({ ok: true, cm: publicUser(cm), cms, shifts, proposals, days, today: parisNow().date });
+      return res.json({ ok: true, cm: publicUser(cm), cms, shifts, proposals, days, reopened: await reopenedWeeks(cm.id), today: parisNow().date });
     }
     if (req.method !== 'POST') throw err(405, 'Méthode non permise');
     const b = await jsonBody(req);
@@ -70,7 +71,7 @@ module.exports = async (req, res) => {
         if (!s) throw err(404, 'Shift introuvable');
         if (isCm) {
           if (s.status !== 'confirmed') throw err(403, 'Accepte ou refuse d\'abord ce shift proposé');
-          if (weekLocked(s.date) || weekLocked(f.date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
+          if (await cmLocked(cm.id, s.date) || await cmLocked(cm.id, f.date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
         }
         Object.assign(s, f, { updatedAt: now, updatedBy: me.id });
         // the direction reworking a declined shift sends it back to the CM as a new proposal
@@ -80,7 +81,7 @@ module.exports = async (req, res) => {
         if (reproposed) await notifyUsers([cm.id], { title: 'Shift proposé à nouveau', body: me.firstName + ' te propose ' + when(s) + (s.note ? ' : ' + s.note : '') + '.', url: '/#planning' });
         return res.json({ ok: true, shift: s });
       }
-      if (isCm && weekLocked(f.date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
+      if (isCm && await cmLocked(cm.id, f.date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
       // a shift the CM enters goes straight into the timesheet; one from the direction waits for the CM's answer
       const s = { id: crypto.randomBytes(6).toString('hex'), cm: cm.id, ...f, status: isCm ? 'confirmed' : 'proposed', createdBy: me.id, createdAt: now };
       await store(s);
@@ -91,9 +92,35 @@ module.exports = async (req, res) => {
     if (b.action === 'delete') {
       const s = await loadShift(cm.id, b.id);
       if (!s) throw err(404, 'Shift introuvable');
-      if (isCm && (s.status === 'proposed' || weekLocked(s.date))) throw err(403, s.status === 'proposed' ? 'Refuse ce shift plutôt que de le supprimer' : 'Cette semaine est verrouillée depuis dimanche 23 h 59');
+      if (isCm && (s.status === 'proposed' || await cmLocked(cm.id, s.date))) throw err(403, s.status === 'proposed' ? 'Refuse ce shift plutôt que de le supprimer' : 'Cette semaine est verrouillée depuis dimanche 23 h 59');
       await redis('HDEL', 'shifts:' + cm.id, s.id);
       return res.json({ ok: true });
+    }
+
+    // a closed week reopened for the CM to fill in: 'reopen' {week, message} and 'reclose' {week} (direction),
+    // 'filled' {week} (the CM says they are done: the week closes again and the direction is told)
+    if (['reopen', 'reclose', 'filled'].includes(b.action)) {
+      const week = DATE.test(b.week || '') ? mondayOf(b.week) : null;
+      if (!week) throw err(400, 'Semaine invalide');
+      const sunday = new Date(Date.parse(week + 'T12:00:00Z') + 6 * 864e5).toISOString().slice(0, 10);
+      const span = 'du ' + dShort.format(new Date(week + 'T12:00:00Z')) + ' au ' + dShort.format(new Date(sunday + 'T12:00:00Z'));
+      if (b.action === 'filled') {
+        if (!isCm) throw err(403, 'Réservé au community manager');
+        await redis('HDEL', 'reopen:' + cm.id, week);
+        const mine = Object.values(((await redis('HGETALL', 'shifts:' + cm.id)) || []).reduce((o, v, i, a) => (i % 2 ? o : { ...o, [v]: JSON.parse(a[i + 1]) }), {}))
+          .filter((x) => x.status === 'confirmed' && x.date >= week && x.date <= sunday);
+        const total = mine.reduce((t, x) => { const [a1, a2] = x.start.split(':').map(Number), [b1, b2] = x.end.split(':').map(Number); return t + b1 * 60 + b2 - a1 * 60 - a2; }, 0);
+        const directors = (await allUsers()).filter((u) => u.role === 'direction' && !u.removed).map((u) => u.id);
+        await notifyUsers(directors, { title: 'Timesheet complétée', body: me.firstName + ' a rempli sa semaine ' + span + ' : ' + Math.floor(total / 60) + ' h' + (total % 60 ? String(total % 60).padStart(2, '0') : '') + ' sur ' + mine.length + ' shift' + (mine.length > 1 ? 's' : '') + '.', url: '/#planning' });
+        return res.json({ ok: true });
+      }
+      if (isCm) throw err(403, 'Réservé à la direction');
+      if (b.action === 'reclose') { await redis('HDEL', 'reopen:' + cm.id, week); return res.json({ ok: true }); }
+      if (!weekLocked(week)) throw err(400, 'Cette semaine n\'est pas encore verrouillée : ' + cm.firstName + ' peut déjà la remplir');
+      const r = { by: me.firstName, at: now, until: new Date(Date.now() + 7 * 864e5).toISOString(), message: String(b.message || '').trim().slice(0, 500) };
+      await redis('HSET', 'reopen:' + cm.id, week, JSON.stringify(r));
+      await notifyUsers([cm.id], { title: 'Timesheet à compléter', body: me.firstName + ' te demande de remplir ta semaine ' + span + (r.message ? ' : ' + r.message : '.'), url: '/#planning' });
+      return res.json({ ok: true, reopened: { week, ...r } });
     }
 
     if (b.action === 'day') {
@@ -101,7 +128,7 @@ module.exports = async (req, res) => {
       if (!DATE.test(date) || isNaN(new Date(date + 'T12:00:00Z'))) throw err(400, 'Date invalide');
       const raw = await redis('HGET', 'days:' + cm.id, date);
       const d = dayView(raw ? JSON.parse(raw) : { date });
-      if (isCm && weekLocked(date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
+      if (isCm && await cmLocked(cm.id, date)) throw err(403, 'Cette semaine est verrouillée depuis dimanche 23 h 59');
       const slot = b.slot == null ? 0 : +b.slot;
       if (me.bot) { // feedback on an existing post, nothing else
         if (!('feedback' in b) || slot >= d.posts.length) throw err(403, 'L\'accès Claude ne sert qu\'aux retours sur les posts notés');

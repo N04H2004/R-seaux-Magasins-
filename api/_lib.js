@@ -167,6 +167,18 @@ function sundayOf(date) {
 }
 // The community manager's week closes on Sunday at 23:59, Paris time.
 const weekLocked = (date) => parisNow().date > sundayOf(date);
+const mondayOf = (date) => new Date(Date.parse(sundayOf(date) + 'T12:00:00Z') - 6 * 864e5).toISOString().slice(0, 10);
+// A closed week the direction reopened for a CM to fill in their timesheet ('reopen:<cmId>': monday → {by, at, until}).
+async function reopenedWeeks(cmId) {
+  const flat = (await redis('HGETALL', 'reopen:' + cmId)) || [], now = new Date().toISOString(), out = [];
+  for (let i = 0; i < flat.length; i += 2) { const r = JSON.parse(flat[i + 1]); if (r.until > now) out.push({ week: flat[i], ...r }); }
+  return out.sort((a, b) => a.week.localeCompare(b.week));
+}
+async function cmLocked(cmId, date) {
+  if (!weekLocked(date)) return false;
+  const raw = await redis('HGET', 'reopen:' + cmId, mondayOf(date));
+  return !(raw && JSON.parse(raw).until > new Date().toISOString());
+}
 
 // ---------- the CM's posts of a day ----------
 // A day as stored before several posts per day were possible ({posted, post, feedback}) becomes its first post.
@@ -213,5 +225,5 @@ module.exports = {
   VAPID_PUBLIC_KEY, redis, err, fail, readBody, jsonBody,
   roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, EMAIL,
   startSession, endSession, currentUser, requireUser, newBotKey, botKeyInfo,
-  parisNow, sundayOf, weekLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
+  parisNow, sundayOf, mondayOf, weekLocked, reopenedWeeks, cmLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
 };

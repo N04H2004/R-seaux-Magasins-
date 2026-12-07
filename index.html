@@ -316,6 +316,9 @@ body.signed { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .wk-mid small { color: var(--muted); font-size: 13px; }
 .pl-props { background: var(--accent-soft); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .pl-props h2 { margin: 0; font-size: 16px; }
+.pl-reopen { background: var(--accent-soft); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.pl-reopen p { margin: 0; font-size: 14.5px; white-space: pre-line; }
+.pl-reopen .btn { align-self: flex-start; }
 .days { display: flex; flex-direction: column; gap: 10px; }
 .day { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -679,6 +682,7 @@ button.shift { cursor: pointer; }
       </div>
     </div>
     <section class="kpis3" id="pl-tot" aria-label="Totaux des shifts"></section>
+    <section class="pl-reopen" id="pl-reopen" hidden></section>
     <section class="pl-props" id="pl-props" hidden></section>
     <section class="days" id="pl-days"></section>
     <p class="note" id="pl-foot"></p>
@@ -1506,7 +1510,12 @@ window.startDashboard = (DATA) => {
     }
   }
   const isCm = () => me.role === 'cm';
-  const locked = (date) => isCm() && P.today > addDays(mondayOf(date), 6);
+  // a closed week stays editable for the CM while the direction has reopened it
+  const reopenOf = (date) => ((P.data && P.data.reopened) || []).find((r) => r.week === mondayOf(date));
+  const locked = (date) => isCm() && P.today > addDays(mondayOf(date), 6) && !reopenOf(date);
+  const dot = (t) => (/[.!?]$/.test(t) ? t : t + '.'); // « 14 déc. » already ends with a period
+  const untilText = (r) => fShort.format(D(new Date(r.until).toISOString().slice(0, 10)));
+  const TASKS_TIP = 'Rappel : un shift par tâche, avec le temps passé (ex. 1 h 30 script, 2 h tournage, 1 h montage).';
 
   function shiftCard(s) {
     const own = isCm();
@@ -1663,6 +1672,37 @@ window.startDashboard = (DATA) => {
       ? (locked(wEnd) ? 'Cette semaine est verrouillée depuis dimanche 23 h 59. Seule la direction peut encore la modifier.' : 'Tu peux modifier cette semaine jusqu\'à dimanche 23 h 59.')
       : cm.removed ? cm.firstName + ' n\'a plus de compte : son planning reste consultable, en lecture seule.'
       : 'Les shifts que tu proposes attendent la réponse de ' + cm.firstName + '. Tu peux modifier ou supprimer n\'importe quel shift, à tout moment.';
+    // a closed week to fill in again: the CM's reminder, or the direction's request
+    const ro = $('#pl-reopen'), rw = reopenOf(P.week); ro.replaceChildren();
+    if (own && rw) {
+      ro.append(el('p', '', rw.by + ' t\'a rouvert cette semaine pour compléter ta timesheet, jusqu\'au ' + dot(untilText(rw)) + (rw.message ? '\n« ' + rw.message + ' »' : '') + '\n' + TASKS_TIP));
+      const done = el('button', 'btn', 'J\'ai terminé'); done.type = 'button';
+      done.addEventListener('click', async () => {
+        if (!confirm('Ta semaine est complète ? Elle sera de nouveau verrouillée et la direction sera prévenue.')) return;
+        try { await api('/api/shifts', { action: 'filled', week: P.week }); toast('Merci ! La direction est prévenue.'); loadWeek(); } catch (x) { toast(x.message); }
+      });
+      ro.append(done);
+    } else if (!own && P.today > wEnd && !cm.removed) {
+      if (rw) {
+        ro.append(el('p', '', 'Semaine rouverte pour ' + cm.firstName + ' jusqu\'au ' + untilText(rw) + ' : un rappel s\'affiche à chaque ouverture de son appli tant qu\'il n\'a pas indiqué avoir terminé.'));
+        const cancel = el('button', 'btn ghost', 'Annuler la demande'); cancel.type = 'button';
+        cancel.addEventListener('click', async () => { try { await api('/api/shifts', { action: 'reclose', cm: P.cm, week: P.week }); toast('Demande annulée.'); loadWeek(); } catch (x) { toast(x.message); } });
+        ro.append(cancel);
+      } else {
+        const ask = el('button', 'btn ghost', 'Demander à ' + cm.firstName + ' de remplir cette semaine'); ask.type = 'button';
+        ask.addEventListener('click', () => openSheet({
+          title: 'Timesheet à compléter',
+          sub: 'La semaine ' + 'du ' + fShort.format(D(P.week)) + ' au ' + fShort.format(D(wEnd)) + ' est rouverte pour ' + cm.firstName + ' pendant 7 jours. Il reçoit une notification, et un rappel s\'affiche à chaque ouverture de son appli jusqu\'à ce qu\'il indique avoir terminé.',
+          fields: [['message', 'Message (facultatif)', 'textarea']],
+          okLabel: 'Envoyer la demande',
+          submit: async (v) => { await api('/api/shifts', { action: 'reopen', cm: P.cm, week: P.week, message: v.message }); toast('Demande envoyée à ' + cm.firstName + '.'); loadWeek(); },
+        }));
+        ro.append(ask);
+      }
+    }
+    ro.hidden = !ro.childNodes.length;
+    if (own && rw) $('#pl-foot').textContent = 'Semaine rouverte jusqu\'au ' + dot(untilText(rw)) + ' Appuie sur « J\'ai terminé » quand tout est rempli.';
+    if (rw) $('#wk-sub').textContent += ' · rouverte';
     const badge = $('#tab-badge');
     badge.hidden = !own || !proposals.length; badge.textContent = proposals.length;
   }
@@ -1718,6 +1758,19 @@ window.startDashboard = (DATA) => {
     catch (x) { $('#stats').prepend(el('p', 'empty', 'Impossible de charger les statistiques : ' + x.message)); }
     // the CM sees waiting proposals on the tab badge even before opening the planning
     if (isCm() && !deep) loadWeek();
+    // a week the direction reopened: remind the CM at every opening until they say it is done
+    if (isCm()) {
+      try {
+        const { reopened } = await api('/api/shifts?from=2000-01-03&to=2000-01-03');
+        const r = reopened && reopened[0];
+        if (r) openSheet({
+          title: 'Timesheet à compléter',
+          sub: r.by + ' te demande de remplir ta semaine du ' + fShort.format(D(r.week)) + ' au ' + fShort.format(D(addDays(r.week, 6))) + ' (possible jusqu\'au ' + untilText(r) + ').' + (r.message ? '\n\n« ' + r.message + ' »' : '') + '\n\n' + TASKS_TIP,
+          fields: [], okLabel: 'Remplir maintenant', noFocus: true,
+          submit: async () => { P.weekSet = true; P.week = r.week; setTab('planning'); },
+        });
+      } catch (x) {}
+    }
   })();
 })();
 </script>
