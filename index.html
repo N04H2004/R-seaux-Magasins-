@@ -1675,7 +1675,7 @@ window.startDashboard = (DATA) => {
     // a closed week to fill in again: the CM's reminder, or the direction's request
     const ro = $('#pl-reopen'), rw = reopenOf(P.week); ro.replaceChildren();
     if (own && rw) {
-      ro.append(el('p', '', rw.by + ' t\'a rouvert cette semaine pour compléter ta timesheet, jusqu\'au ' + dot(untilText(rw)) + (rw.message ? '\n« ' + rw.message + ' »' : '') + '\n' + TASKS_TIP));
+      ro.append(el('p', '', (rw.auto ? 'Aucun shift noté cette semaine : elle est rouverte pour que tu complètes ta timesheet, jusqu\'au ' + dot(untilText(rw)) : rw.by + ' t\'a rouvert cette semaine pour compléter ta timesheet, jusqu\'au ' + dot(untilText(rw)) + (rw.message ? '\n« ' + rw.message + ' »' : '')) + '\n' + TASKS_TIP));
       const done = el('button', 'btn', 'J\'ai terminé'); done.type = 'button';
       done.addEventListener('click', async () => {
         if (!confirm('Ta semaine est complète ? Elle sera de nouveau verrouillée et la direction sera prévenue.')) return;
@@ -1684,7 +1684,7 @@ window.startDashboard = (DATA) => {
       ro.append(done);
     } else if (!own && P.today > wEnd && !cm.removed) {
       if (rw) {
-        ro.append(el('p', '', 'Semaine rouverte pour ' + cm.firstName + ' jusqu\'au ' + untilText(rw) + ' : un rappel s\'affiche à chaque ouverture de son appli tant qu\'il n\'a pas indiqué avoir terminé.'));
+        ro.append(el('p', '', 'Semaine rouverte ' + (rw.auto ? 'automatiquement (aucun shift noté) ' : '') + 'pour ' + cm.firstName + ' jusqu\'au ' + untilText(rw) + ' : un rappel s\'affiche à chaque ouverture de son appli tant qu\'il n\'a pas indiqué avoir terminé.'));
         const cancel = el('button', 'btn ghost', 'Annuler la demande'); cancel.type = 'button';
         cancel.addEventListener('click', async () => { try { await api('/api/shifts', { action: 'reclose', cm: P.cm, week: P.week }); toast('Demande annulée.'); loadWeek(); } catch (x) { toast(x.message); } });
         ro.append(cancel);
@@ -1765,7 +1765,8 @@ window.startDashboard = (DATA) => {
         const r = reopened && reopened[0];
         if (r) openSheet({
           title: 'Timesheet à compléter',
-          sub: r.by + ' te demande de remplir ta semaine du ' + fShort.format(D(r.week)) + ' au ' + fShort.format(D(addDays(r.week, 6))) + ' (possible jusqu\'au ' + untilText(r) + ').' + (r.message ? '\n\n« ' + r.message + ' »' : '') + '\n\n' + TASKS_TIP,
+          sub: (r.auto ? 'Tu n\'as noté aucun shift la semaine du ' + fShort.format(D(r.week)) + ' au ' + dot(fShort.format(D(addDays(r.week, 6)))) + ' Elle est rouverte jusqu\'au ' + dot(untilText(r)) + ' Remplis-la puis appuie sur « J\'ai terminé ».'
+            : r.by + ' te demande de remplir ta semaine du ' + fShort.format(D(r.week)) + ' au ' + fShort.format(D(addDays(r.week, 6))) + ' (possible jusqu\'au ' + untilText(r) + ').' + (r.message ? '\n\n« ' + r.message + ' »' : '')) + '\n\n' + TASKS_TIP,
           fields: [], okLabel: 'Remplir maintenant', noFocus: true,
           submit: async () => { P.weekSet = true; P.week = r.week; setTab('planning'); },
         });
