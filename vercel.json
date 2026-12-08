@@ -1,13 +1,40 @@
 {
   "cleanUrls": true,
   "redirects": [
-    { "source": "/data.json", "destination": "/", "permanent": false }
+    {
+      "source": "/data.json",
+      "destination": "/",
+      "permanent": false
+    }
   ],
   "headers": [
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
-    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] }
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
   ],
   "crons": [
-    { "path": "/api/notify", "schedule": "0 8 * * *" }
+    {
+      "path": "/api/notify",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/notify?slot=evening",
+      "schedule": "0 17 * * *"
+    }
   ]
 }

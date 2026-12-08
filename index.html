@@ -316,6 +316,21 @@ body.signed { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .wk-mid small { color: var(--muted); font-size: 13px; }
 .pl-props { background: var(--accent-soft); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .pl-props h2 { margin: 0; font-size: 16px; }
+.pl-tasks { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pl-tasks-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pl-tasks-h h2 { margin: 0; font-size: 17px; }
+.pl-tasks-h .btn { padding: 7px 12px; font-size: 13.5px; }
+.task { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px dashed var(--line); }
+.task input[type=checkbox] { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--good); flex: none; }
+.task .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.task .t b { font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+.task .t small { font-size: 12.5px; color: var(--muted); }
+.task .t small .late { color: var(--bad); font-weight: 600; }
+.task.done .t b { text-decoration: line-through; color: var(--muted); }
+.task .log { flex: none; padding: 7px 10px; font-size: 12.5px; }
+.pl-tasks .empty-t { margin: 0; font-size: 13.5px; color: var(--muted); }
+.pl-tasks .more { all: unset; cursor: pointer; font-size: 13px; color: var(--muted); text-decoration: underline; align-self: flex-start; }
+.sh-task { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); }
 .pl-reopen { background: var(--accent-soft); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .pl-reopen p { margin: 0; font-size: 14.5px; white-space: pre-line; }
 .pl-reopen .btn { align-self: flex-start; }
@@ -684,6 +699,7 @@ button.shift { cursor: pointer; }
     <section class="kpis3" id="pl-tot" aria-label="Totaux des shifts"></section>
     <section class="pl-reopen" id="pl-reopen" hidden></section>
     <section class="pl-props" id="pl-props" hidden></section>
+    <section class="pl-tasks" id="pl-tasks" hidden></section>
     <section class="days" id="pl-days"></section>
     <p class="note" id="pl-foot"></p>
   </div>
@@ -1498,6 +1514,7 @@ window.startDashboard = (DATA) => {
       const q = new URLSearchParams({ from, to }); if (P.cm) q.set('cm', P.cm);
       const r = await api('/api/shifts?' + q);
       P.today = r.today; P.cm = r.cm.id; P.cms = r.cms; P.data = { ...r, mid, mStart, mEnd };
+      try { P.tasks = (await api('/api/tasks?' + new URLSearchParams({ cm: P.cm }))).tasks; } catch (e) { P.tasks = null; }
       if (!P.weekSet) { P.weekSet = true; if (P.week !== mondayOf(r.today)) { P.week = mondayOf(r.today); return loadWeek(); } }
       $('#pl-empty').hidden = true; $('#pl-body').hidden = false; $('#pl-add').hidden = false;
       renderWeek();
@@ -1526,7 +1543,9 @@ window.startDashboard = (DATA) => {
     card.append(top);
     if (s.status === 'proposed') card.append(el('span', 'sh-tag', own ? 'Proposé par la direction' : 'En attente de ' + (P.data.cm.firstName)));
     if (s.status === 'declined') card.append(el('span', 'sh-tag', 'Refusé' + (s.reason ? ' : « ' + s.reason + ' »' : '')));
-    card.append(el('div', 'sh-note' + (s.note ? '' : ' muted'), s.note || (own ? 'Ajoute ce que tu as fait' : 'Rien de noté')));
+    const task = s.task && (P.tasks || []).find((t) => t.id === s.task);
+    if (task) card.append(el('span', 'sh-task', 'Tâche : ' + task.title));
+    if (!task || (s.note && s.note !== task.title)) card.append(el('div', 'sh-note' + (s.note ? '' : ' muted'), s.note || (own ? 'Ajoute ce que tu as fait' : 'Rien de noté')));
     // who put this shift in the timesheet: the CM themself, or the direction (then accepted by the CM)
     const cmName = P.data.cm.firstName, byDirection = s.createdBy && s.createdBy !== s.cm;
     let by = byDirection ? 'Ajouté par la direction' + (s.status === 'confirmed' ? ' · accepté par ' + cmName : '') : 'Ajouté par ' + cmName;
@@ -1665,11 +1684,12 @@ window.startDashboard = (DATA) => {
     }));
 
     const add = $('#pl-add');
-    add.textContent = own ? '+ Ajouter un shift' : '+ Proposer un shift';
+    add.textContent = own ? '+ Noter du temps' : '+ Proposer un shift';
+    renderTasks();
     add.disabled = own && locked(wEnd);
     add.hidden = !own && !!cm.removed;
     $('#pl-foot').textContent = own
-      ? (locked(wEnd) ? 'Cette semaine est verrouillée depuis dimanche 23 h 59. Seule la direction peut encore la modifier.' : 'Tu peux modifier cette semaine jusqu\'à dimanche 23 h 59.')
+      ? (locked(wEnd) ? 'Cette semaine est verrouillée depuis dimanche 23 h 59. Seule la direction peut encore la modifier.' : 'Ta timesheet = le temps réellement passé, noté une fois le travail fait (un shift par tâche). Pour prévoir, utilise « À faire ». Tu peux modifier cette semaine jusqu\'à dimanche 23 h 59.')
       : cm.removed ? cm.firstName + ' n\'a plus de compte : son planning reste consultable, en lecture seule.'
       : 'Les shifts que tu proposes attendent la réponse de ' + cm.firstName + '. Tu peux modifier ou supprimer n\'importe quel shift, à tout moment.';
     // a closed week to fill in again: the CM's reminder, or the direction's request
@@ -1707,12 +1727,92 @@ window.startDashboard = (DATA) => {
     badge.hidden = !own || !proposals.length; badge.textContent = proposals.length;
   }
 
+  // ---------- to-do list (planned work), apart from the timesheet (time really spent) ----------
+  const STORE_NAME = { cessole: 'Intermarché Cessole', netto: 'Netto Temple' };
+  const nowHm = () => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const minusHm = (t, m) => { const x = Math.max(0, +t.slice(0, 2) * 60 + +t.slice(3, 5) - m); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  // a new entry for today ends now by default (one hour long), so the CM logs what they just did
+  function nowFields(fields, date) {
+    if (date !== P.today) return fields;
+    const end = nowHm();
+    fields[1] = [['start', 'Début', 'time', null, minusHm(end, 60)], ['end', 'Fin', 'time', null, end]];
+    return fields;
+  }
+  let showDone = false;
+  function renderTasks() {
+    const box = $('#pl-tasks'), own = isCm(), cm = P.data.cm;
+    if (!P.tasks) { box.hidden = true; return; }
+    box.hidden = false; box.replaceChildren();
+    const h = el('div', 'pl-tasks-h'); h.append(el('h2', '', own ? 'À faire' : 'À faire · ' + cm.firstName));
+    if (!cm.removed) { const add = el('button', 'btn ghost', '+ Tâche'); add.type = 'button'; add.addEventListener('click', () => editTask(null)); h.append(add); }
+    box.append(h);
+    const open = P.tasks.filter((t) => !t.done), done = P.tasks.filter((t) => t.done);
+    if (!open.length) box.append(el('p', 'empty-t', own ? 'Rien de prévu. Ajoute ici ce que tu comptes faire (script, tournage, montage…), puis note le temps passé dessus au fur et à mesure.' : 'Aucune tâche en cours.'));
+    open.forEach((t) => box.append(taskRow(t)));
+    if (done.length) {
+      const more = el('button', 'more', showDone ? 'Masquer les tâches terminées' : 'Tâches terminées (' + done.length + ')'); more.type = 'button';
+      more.addEventListener('click', () => { showDone = !showDone; renderTasks(); });
+      box.append(more);
+      if (showDone) done.forEach((t) => box.append(taskRow(t)));
+    }
+  }
+  function taskRow(t) {
+    const row = el('div', 'task' + (t.done ? ' done' : '')), cm = P.data.cm;
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = t.done; cb.disabled = !!cm.removed; cb.setAttribute('aria-label', 'Terminée : ' + t.title);
+    cb.addEventListener('change', async () => { try { await api('/api/tasks', { action: 'update', cm: P.cm, id: t.id, done: cb.checked }); toast(cb.checked ? 'Tâche terminée.' : 'Tâche rouverte.'); loadWeek(); } catch (x) { toast(x.message); cb.checked = !cb.checked; } });
+    const info = el('div', 't');
+    const late = !t.done && t.due && t.due < P.today;
+    const meta = [t.store ? STORE_NAME[t.store] : null, t.due ? (late ? 'prévue le ' : 'pour le ') + fShort.format(D(t.due)) : null,
+      (t.spent ? hm(t.spent) + ' passées' : 'pas encore de temps noté') + (t.estimate ? ' / ' + hm(t.estimate) + ' prévues' : ''),
+      t.createdBy !== cm.id ? 'ajoutée par ' + t.createdByName : null].filter(Boolean).join(' · ');
+    const sm = el('small', '', meta); if (late) sm.prepend(el('span', 'late', 'En retard · '));
+    info.append(el('b', '', t.title), sm);
+    if (!cm.removed) info.addEventListener('click', () => editTask(t));
+    row.append(cb, info);
+    if (isCm() && !t.done) { const log = el('button', 'btn ghost log', 'Noter du temps'); log.type = 'button'; log.addEventListener('click', () => logTime(t)); row.append(log); }
+    return row;
+  }
+  function editTask(t) {
+    openSheet({
+      title: t ? 'Modifier la tâche' : (isCm() ? 'Nouvelle tâche' : 'Nouvelle tâche pour ' + P.data.cm.firstName),
+      sub: t ? null : isCm() ? 'Ce que tu prévois de faire. Le temps passé se note ensuite avec « Noter du temps ».' : P.data.cm.firstName + ' recevra une notification.',
+      fields: [['title', 'Tâche', 'text', null, t ? t.title : ''],
+        [['store', 'Magasin', 'select', [['', 'Les deux / aucun'], ['cessole', 'Intermarché Cessole'], ['netto', 'Netto Temple']], t && t.store ? t.store : ''], ['due', 'Échéance', 'date', null, t && t.due ? t.due : '']],
+        ['estimate', 'Temps prévu', 'select', [['', 'Non précisé'], ['30', '30 min'], ['60', '1 h'], ['90', '1 h 30'], ['120', '2 h'], ['180', '3 h'], ['240', '4 h'], ['360', '6 h'], ['480', '1 jour'], ['960', '2 jours']], t && t.estimate ? String(t.estimate) : '']],
+      okLabel: t ? 'Enregistrer' : 'Ajouter',
+      submit: async (v) => {
+        if (!v.title.trim()) throw new Error('Écris la tâche.');
+        await api('/api/tasks', { action: t ? 'update' : 'add', cm: P.cm, id: t && t.id, title: v.title, store: v.store || null, due: v.due || null, estimate: v.estimate ? +v.estimate : null });
+        toast(t ? 'Tâche modifiée.' : 'Tâche ajoutée.'); loadWeek();
+      },
+      remove: t ? async () => { if (!confirm('Supprimer cette tâche ? Le temps déjà noté reste dans la timesheet.')) throw new Error('Suppression annulée.'); await api('/api/tasks', { action: 'delete', cm: P.cm, id: t.id }); toast('Tâche supprimée.'); loadWeek(); } : null,
+    });
+  }
+  function logTime(t) {
+    const date = P.today, end = nowHm();
+    openSheet({
+      title: 'Noter du temps', sub: t.title + (t.spent ? ' · déjà ' + hm(t.spent) + ' notées' : ''),
+      fields: [['date', 'Date', 'date', null, date], [['start', 'Début', 'time', null, minusHm(end, 60)], ['end', 'Fin', 'time', null, end]],
+        ['note', 'Ce que tu as fait (facultatif)', 'textarea', null, ''], ['finished', 'Tâche terminée ?', 'select', [['0', 'Non, je continue plus tard'], ['1', 'Oui, c\'est fini']], '0']],
+      okLabel: 'Enregistrer', noFocus: true,
+      submit: async (v) => {
+        await api('/api/shifts', { action: 'save', cm: P.cm, date: v.date, start: v.start, end: v.end, note: v.note.trim() || t.title, task: t.id });
+        if (v.finished === '1') await api('/api/tasks', { action: 'update', cm: P.cm, id: t.id, done: true });
+        toast(v.finished === '1' ? 'Temps noté, tâche terminée.' : 'Temps noté.'); P.week = mondayOf(v.date); loadWeek();
+      },
+    });
+  }
+
   function shiftFields(s, date) {
     return [
       ['date', 'Date', 'date', null, s ? s.date : date],
       [['start', 'Début', 'time', null, s ? s.start : '09:00'], ['end', 'Fin', 'time', null, s ? s.end : '12:00']],
       ['note', isCm() ? 'Ce que tu as fait' : (s && s.status === 'confirmed' ? 'Ce qui a été fait' : 'Ce qu\'il faut faire'), 'textarea', null, s ? s.note : ''],
-    ];
+    ].concat(isCm() && taskOptions(s && s.task).length > 1 ? [['task', 'Tâche', 'select', taskOptions(s && s.task), s && s.task ? s.task : '']] : []);
+  }
+  // open tasks (and the shift's own task, even if done) for the « Tâche » field of a shift
+  function taskOptions(keep) {
+    return [['', 'Aucune tâche']].concat((P.tasks || []).filter((t) => !t.done || t.id === keep).map((t) => [t.id, t.title]));
   }
   function editShift(s) {
     openSheet({
@@ -1727,9 +1827,9 @@ window.startDashboard = (DATA) => {
     const today = P.today, wEnd = addDays(P.week, 6);
     const date = today >= P.week && today <= wEnd ? today : P.week;
     openSheet({
-      title: isCm() ? 'Nouveau shift' : 'Proposer un shift à ' + P.data.cm.firstName,
-      sub: isCm() ? null : P.data.cm.firstName + ' recevra une notification pour l\'accepter ou le refuser.',
-      fields: shiftFields(null, date), noFocus: true,
+      title: isCm() ? 'Noter du temps' : 'Proposer un shift à ' + P.data.cm.firstName,
+      sub: isCm() ? 'Le temps que tu as réellement passé, une fois le travail fait.' : P.data.cm.firstName + ' recevra une notification pour l\'accepter ou le refuser.',
+      fields: isCm() ? nowFields(shiftFields(null, date), date) : shiftFields(null, date), noFocus: true,
       okLabel: isCm() ? 'Enregistrer' : 'Proposer',
       submit: async (v) => { await api('/api/shifts', { action: 'save', cm: P.cm, ...v }); toast(isCm() ? 'Shift enregistré.' : 'Shift proposé.'); P.week = mondayOf(v.date); loadWeek(); },
     });

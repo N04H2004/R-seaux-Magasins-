@@ -32,4 +32,22 @@ async function remindEmptyWeeks() {
   return { week, reminded };
 }
 
-module.exports = { remindEmptyWeeks };
+// Evening reminder (cron at 17:00 UTC, about 18 h in Paris): a CM with open tasks who logged no time today is asked to
+// note the time spent on them. Once a day at most.
+async function remindToday() {
+  const today = parisNow().date, reminded = [];
+  for (const cm of (await allUsers()).filter((u) => u.role === 'cm' && !u.removed)) {
+    const tasks = ((await redis('HGETALL', 'tasks:' + cm.id)) || []).filter((_, i) => i % 2).map((x) => JSON.parse(x)).filter((t) => !t.done);
+    if (!tasks.length) continue;
+    const flat = (await redis('HGETALL', 'shifts:' + cm.id)) || [];
+    let any = false;
+    for (let i = 1; i < flat.length && !any; i += 2) { const s = JSON.parse(flat[i]); any = s.status === 'confirmed' && s.date === today; }
+    if (any) continue;
+    if (!(await redis('SET', 'evening:' + cm.id + ':' + today, '1', 'NX', 'EX', 3 * 86400))) continue;
+    await notifyUsers([cm.id], { title: 'Ta timesheet du jour', body: 'Tu as ' + tasks.length + ' tâche' + (tasks.length > 1 ? 's' : '') + ' en cours et rien de noté aujourd\'hui : note le temps passé (bouton « Noter du temps » sur chaque tâche).', url: '/#planning' });
+    reminded.push(cm.firstName);
+  }
+  return { today, reminded };
+}
+
+module.exports = { remindEmptyWeeks, remindToday };

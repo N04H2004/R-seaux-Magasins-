@@ -31,7 +31,7 @@ async function targetCm(me, asked) {
 }
 
 function readFields(b) {
-  const f = { date: String(b.date || ''), start: String(b.start || ''), end: String(b.end || ''), note: String(b.note || '').trim().slice(0, 1000) };
+  const f = { date: String(b.date || ''), start: String(b.start || ''), end: String(b.end || ''), note: String(b.note || '').trim().slice(0, 1000), task: /^[0-9a-f]{12}$/.test(b.task || '') ? b.task : null };
   if (!DATE.test(f.date) || isNaN(new Date(f.date + 'T12:00:00Z'))) throw err(400, 'Date invalide');
   if (!TIME.test(f.start) || !TIME.test(f.end)) throw err(400, 'Heures invalides');
   if (f.end <= f.start) throw err(400, 'L\'heure de fin doit être après l\'heure de début');
@@ -66,6 +66,12 @@ module.exports = async (req, res) => {
 
     if (b.action === 'save') {
       const f = readFields(b);
+      // the CM's timesheet holds time really spent: nothing after now (planning goes in the to-do list)
+      if (isCm) {
+        const n = parisNow(), toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+        if (f.date > n.date || (f.date === n.date && toMin(f.end) > toMin(n.time) + 5)) throw err(400, 'La timesheet sert à noter le temps déjà passé : note ce shift une fois le travail fait. Pour prévoir une tâche, ajoute-la dans « À faire ».');
+      }
+      if (f.task && !(await redis('HGET', 'tasks:' + cm.id, f.task))) f.task = null;
       if (b.id) {
         const s = await loadShift(cm.id, b.id);
         if (!s) throw err(404, 'Shift introuvable');
