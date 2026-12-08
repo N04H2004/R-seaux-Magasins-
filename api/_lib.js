@@ -90,7 +90,10 @@ async function allUsers() {
   return (await Promise.all(ids.map(getUser))).filter(Boolean);
 }
 // email: given by the person in their profile, used for meeting invitations (seen only by themself and the direction)
-const publicUser = (u) => ({ id: u.id, firstName: u.firstName, role: u.role, email: u.email || '', ...(u.removed ? { removed: true } : {}) });
+// a CM's days off (getUTCDay numbering, 0 = Sunday): no evening reminder, greyed in the planning. Before they set
+// them, the CM's usual ones: Sunday, Monday, Tuesday.
+const daysOff = (u) => Array.isArray(u.daysOff) ? u.daysOff : u.role === 'cm' ? [0, 1, 2] : [];
+const publicUser = (u) => ({ id: u.id, firstName: u.firstName, role: u.role, email: u.email || '', daysOff: daysOff(u), ...(u.removed ? { removed: true } : {}) });
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // A removed account keeps its record (so the old timesheet stays readable) but can no longer sign in.
 const activeUsers = async () => (await allUsers()).filter((u) => !u.removed);
@@ -223,7 +226,7 @@ async function notifyUsers(ids, payload) {
 
 module.exports = {
   VAPID_PUBLIC_KEY, redis, err, fail, readBody, jsonBody,
-  roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, EMAIL,
+  roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, daysOff, EMAIL,
   startSession, endSession, currentUser, requireUser, newBotKey, botKeyInfo,
   parisNow, sundayOf, mondayOf, weekLocked, reopenedWeeks, cmLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
 };

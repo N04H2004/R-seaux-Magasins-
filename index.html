@@ -36,6 +36,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --radius: 10px;
   --plan: #2f6fd6; --plan-ink: #1f4fa3; --plan-soft: #eaf1fd;   /* « À faire » : what is planned */
+  --off-bg: #efefed;
   --done: #1b7a46; --done-ink: #14623a; --done-soft: #e8f5ee;   /* « Fait » : the timesheet, time really spent */
 }
 :root[data-brand="netto"] { --accent: #ee6a00; --accent-ink: #a84a00; --accent-soft: #fdeede; --on-accent: #16191f; }
@@ -43,14 +44,14 @@
   :root:not([data-theme="light"]) {
     --bg: #111318; --surface: #1a1d24; --ink: #eef0f4; --muted: #a2a9b6; --line: #2c313b; --grid: #232731; --bar-muted: #3d4350;
     --good: #5fd08d; --bad: #ff8a80; --accent: #ff3b4f; --accent-ink: #ff7d8a; --accent-soft: #3a1a20; --on-accent: #ffffff; color-scheme: dark;
-    --plan: #7aa7ff; --plan-ink: #a8c4ff; --plan-soft: #18233a; --done: #5fd08d; --done-ink: #8ee0b0; --done-soft: #14281d;
+    --plan: #7aa7ff; --plan-ink: #a8c4ff; --plan-soft: #18233a; --done: #5fd08d; --done-ink: #8ee0b0; --done-soft: #14281d; --off-bg: #14161b;
   }
   :root:not([data-theme="light"])[data-brand="netto"] { --accent: #ff8a2a; --accent-ink: #ffa35c; --accent-soft: #3a2410; --on-accent: #16191f; }
 }
 :root[data-theme="dark"] {
   --bg: #111318; --surface: #1a1d24; --ink: #eef0f4; --muted: #a2a9b6; --line: #2c313b; --grid: #232731; --bar-muted: #3d4350;
   --good: #5fd08d; --bad: #ff8a80; --accent: #ff3b4f; --accent-ink: #ff7d8a; --accent-soft: #3a1a20; --on-accent: #ffffff; color-scheme: dark;
-  --plan: #7aa7ff; --plan-ink: #a8c4ff; --plan-soft: #18233a; --done: #5fd08d; --done-ink: #8ee0b0; --done-soft: #14281d;
+  --plan: #7aa7ff; --plan-ink: #a8c4ff; --plan-soft: #18233a; --done: #5fd08d; --done-ink: #8ee0b0; --done-soft: #14281d; --off-bg: #14161b;
 }
 :root[data-theme="dark"][data-brand="netto"] { --accent: #ff8a2a; --accent-ink: #ffa35c; --accent-soft: #3a2410; --on-accent: #16191f; }
 
@@ -339,6 +340,18 @@ body.signed { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .day-h b { font-weight: 600; }
 .day-h small { color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
 .day-empty { color: var(--muted); font-size: 13.5px; margin: 0; }
+.day.off { background: var(--off-bg); border-style: dashed; }
+.day.off .day-h b { color: var(--muted); }
+.day.off .zone { filter: grayscale(1); opacity: .6; }
+.off-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.off-line button { all: unset; cursor: pointer; font: 600 13px/1 var(--font-body); padding: 7px 10px; border-radius: 999px; background: var(--surface); color: var(--muted); }
+.day.off .off-post { border-top: 0; padding-top: 0; }
+.daychips { display: flex; flex-wrap: wrap; gap: 8px; }
+.daychips .chip { display: inline-flex; }
+.daychips .chip input { position: absolute; opacity: 0; pointer-events: none; }
+.daychips .chip span { padding: 9px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; cursor: pointer; }
+.daychips .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.daychips .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .zone { border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; border-left: 5px solid; }
 .zone.plan { background: var(--plan-soft); border-color: var(--plan); }
 .zone.done { background: var(--done-soft); border-color: var(--done); }
@@ -519,6 +532,7 @@ button.shift { cursor: pointer; }
         <div class="menu-pop">
           <div class="menu-who"><b id="menu-name"></b><small id="menu-role"></small></div>
           <button type="button" data-act="email">Mon adresse e-mail</button>
+          <button type="button" data-act="daysoff" id="menu-daysoff" hidden>Mes jours off</button>
           <button type="button" data-act="code">Changer mon code</button>
           <button type="button" data-act="reset" id="menu-reset" hidden>Réinitialiser le code d'un compte</button>
           <button type="button" data-act="invites" id="menu-invites" hidden>Codes d'invitation</button>
@@ -1367,6 +1381,12 @@ window.startDashboard = (DATA) => {
       fields: [['email', 'Adresse e-mail', 'email', null, me.email || '']],
       submit: async (v) => { const r = await api('/api/users', { action: 'profile', email: v.email }); me.email = r.user.email; toast(me.email ? 'Adresse enregistrée.' : 'Adresse effacée.'); },
     });
+    if (act === 'daysoff') openSheet({
+      title: 'Mes jours off',
+      sub: 'Ces jours-là, pas de rappel du soir et ils sont grisés dans ton planning. Tu peux quand même y cocher tes posts (programmés à l\'avance).',
+      fields: [['days', 'Jours off', 'days', null, (me.daysOff || []).join(',')]],
+      submit: async (v) => { const r = await api('/api/users', { action: 'daysoff', days: v.days ? v.days.split(',').map(Number) : [] }); me.daysOff = r.user.daysOff; toast('Jours off enregistrés.'); if (P.data) loadWeek(); },
+    });
     if (act === 'code') openSheet({
       title: 'Changer mon code',
       fields: [['oldCode', 'Code actuel', 'password'], ['code', 'Nouveau code (6 caractères minimum)', 'password'], ['code2', 'Confirme le nouveau code', 'password']],
@@ -1463,6 +1483,18 @@ window.startDashboard = (DATA) => {
       let inp;
       if (type === 'select') { inp = el('select'); opts.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; inp.append(o); }); }
       else if (type === 'textarea') inp = el('textarea');
+      else if (type === 'days') {
+        // weekday chips (getUTCDay numbering), the chosen ones kept in a hidden input as "1,2"
+        const chips = el('div', 'daychips'); inp = el('input'); inp.type = 'hidden';
+        const picked = new Set(String(value || '').split(',').filter(Boolean).map(Number)); value = null;
+        const sync = () => { inp.value = [...picked].sort().join(','); };
+        [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven'], [6, 'Sam'], [0, 'Dim']].forEach(([d, t]) => {
+          const c = el('label', 'chip'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = picked.has(d);
+          cb.addEventListener('change', () => { cb.checked ? picked.add(d) : picked.delete(d); sync(); });
+          c.append(cb, el('span', '', t)); chips.append(c);
+        });
+        sync(); l.append(chips);
+      }
       else { inp = el('input'); inp.type = type; if (type === 'password') inp.autocomplete = 'off'; }
       inp.name = name; if (value != null) inp.value = value;
       l.append(inp); return l;
@@ -1688,9 +1720,10 @@ window.startDashboard = (DATA) => {
     $('#pl-days').replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((i) => {
       const date = addDays(P.week, i);
       const list = inWeek.filter((s) => s.date === date);
-      const day = el('section', 'day' + (date === P.today ? ' today' : ''));
+      const off = (cm.daysOff || []).includes(D(date).getUTCDay());
+      const day = el('section', 'day' + (date === P.today ? ' today' : '') + (off ? ' off' : ''));
       const h = el('div', 'day-h'); const tot = list.filter(conf).reduce((a, s) => a + mins(s), 0);
-      h.append(el('b', '', cap(fDay.format(D(date))) + (date === P.today ? ' · aujourd\'hui' : '')), el('small', '', tot ? hm(tot) : ''));
+      h.append(el('b', '', cap(fDay.format(D(date))) + (date === P.today ? ' · aujourd\'hui' : '') + (off ? ' · jour off' : '')), el('small', '', tot ? hm(tot) : ''));
       day.append(h);
       // blue: what is planned that day (tasks, shifts proposed by the direction); green: what was really done
       const plan = zone('plan', 'À faire', !cm.removed && (!own || date >= P.today) ? ['+ Prévoir', () => editTask(null, date)] : null);
@@ -1702,6 +1735,17 @@ window.startDashboard = (DATA) => {
       const real = list.filter(conf);
       real.forEach((s) => done.append(shiftCard(s)));
       if (!real.length) done.append(el('p', 'day-empty', own ? (date > P.today ? 'Le temps se note une fois le travail fait' : 'Aucun temps noté') : 'Aucun temps noté'));
+      // a day off: greyed, and folded to a line when nothing is planned or logged; posts stay open (prepared ahead)
+      if (off) {
+        if (!planned.length && !asked.length && !real.length) {
+          const fold = el('div', 'off-line'); fold.append(el('span', '', 'Jour off'));
+          const open = el('button', '', 'Voir le détail'); open.type = 'button';
+          open.addEventListener('click', () => { fold.replaceWith(plan, done); });
+          fold.append(open); day.append(fold);
+        } else day.append(plan, done);
+        const pr = postRow(date); pr.classList.add('off-post'); day.append(pr);
+        return day;
+      }
       done.append(postRow(date));
       day.append(plan, done);
       return day;
@@ -1879,6 +1923,7 @@ window.startDashboard = (DATA) => {
     $('#hello').textContent = 'Bonjour ' + me.firstName;
     $('#avatar').textContent = me.firstName.charAt(0).toUpperCase();
     $('#menu-name').textContent = me.firstName; $('#menu-role').textContent = ROLE[me.role];
+    $('#menu-daysoff').hidden = me.role !== 'cm';
     $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = $('#menu-claude').hidden = me.role !== 'direction';
     $('.tabbar [data-tab="planning"] span').textContent = isCm() ? 'Mon planning' : 'Planning';
     window.App = { api, openSheet, toast, el, user: () => me, setTab };

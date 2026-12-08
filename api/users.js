@@ -1,6 +1,7 @@
 // GET: the active accounts and the current invitation codes (direction only).
 // POST 'invite' {role}: generate a new invitation code for that role (direction only); the previous one stops working. POST {action}: 'change' my own code, 'reset' someone's code (direction only),
 // 'profile' {email} sets my own e-mail address (empty clears it), used for meeting invitations;
+// 'daysoff' {days: [0-6]} sets my days off (getUTCDay numbering): no evening reminder on them, greyed in the planning;
 // 'botkey' creates Claude's access key (direction; shown once, replaces the previous one), 'botkey-off' disables it;
 // 'remove' an account (direction only): it can no longer sign in, its first name is freed, its timesheet stays readable.
 const { redis, err, fail, jsonBody, newInvite, currentInvites, normName, checkCode, setCode, getUser, saveUser, activeUsers, publicUser, requireUser, EMAIL, newBotKey, botKeyInfo } = require('./_lib');
@@ -25,6 +26,12 @@ module.exports = async (req, res) => {
       const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
       if (email && !EMAIL.test(email)) throw err(400, 'Adresse e-mail invalide');
       me.email = email; await saveUser(me);
+      return res.json({ ok: true, user: publicUser(me) });
+    }
+    if (b.action === 'daysoff') {
+      const me = await requireUser(req);
+      me.daysOff = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+      await saveUser(me);
       return res.json({ ok: true, user: publicUser(me) });
     }
     if (b.action === 'botkey') {

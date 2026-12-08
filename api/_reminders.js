@@ -2,7 +2,7 @@
 // in the last complete week (Monday → Sunday), that week is reopened for them for 7 days, as if the direction had asked
 // (Planning → « Demander de remplir cette semaine »): a notification, and a reminder at every opening of the app until
 // they tap « J'ai terminé ». The direction is told. Each week is reopened automatically only once.
-const { redis, allUsers, parisNow, notifyUsers } = require('./_lib');
+const { redis, allUsers, parisNow, notifyUsers, daysOff } = require('./_lib');
 
 const addDays = (s, n) => new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const dShort = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -33,12 +33,11 @@ async function remindEmptyWeeks() {
 }
 
 // Evening reminder (cron at 17:00 UTC, about 18 h in Paris): a CM with open tasks who logged no time today is asked to
-// note the time spent on them. Once a day at most, and never on the CM's days off.
-const DAYS_OFF = [0, 1, 2]; // Sunday, Monday, Tuesday (getUTCDay numbering)
+// note the time spent on them. Once a day at most, and never on the CM's days off (set in their menu).
 async function remindToday() {
-  const today = parisNow().date, reminded = [];
-  if (DAYS_OFF.includes(new Date(today + 'T12:00:00Z').getUTCDay())) return { today, reminded, dayOff: true };
+  const today = parisNow().date, reminded = [], off = [], dow = new Date(today + 'T12:00:00Z').getUTCDay();
   for (const cm of (await allUsers()).filter((u) => u.role === 'cm' && !u.removed)) {
+    if (daysOff(cm).includes(dow)) { off.push(cm.firstName); continue; }
     const tasks = ((await redis('HGETALL', 'tasks:' + cm.id)) || []).filter((_, i) => i % 2).map((x) => JSON.parse(x)).filter((t) => !t.done);
     if (!tasks.length) continue;
     const flat = (await redis('HGETALL', 'shifts:' + cm.id)) || [];
@@ -49,7 +48,7 @@ async function remindToday() {
     await notifyUsers([cm.id], { title: 'Ta timesheet du jour', body: 'Tu as ' + tasks.length + ' tâche' + (tasks.length > 1 ? 's' : '') + ' en cours et rien de noté aujourd\'hui : note le temps passé (bouton « Noter du temps » sur chaque tâche).', url: '/#planning' });
     reminded.push(cm.firstName);
   }
-  return { today, reminded };
+  return { today, reminded, off };
 }
 
 module.exports = { remindEmptyWeeks, remindToday };
