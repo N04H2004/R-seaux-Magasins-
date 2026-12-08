@@ -103,6 +103,31 @@ module.exports = async (req, res) => {
       return res.json({ ok: true });
     }
 
+    // 'toplan' {week} (direction): the week's timesheet was filled in ahead, as a plan; each confirmed shift becomes
+    // an open task due that day (the one it was logged on, or a new one with its note and duration) and leaves the timesheet
+    if (b.action === 'toplan') {
+      if (isCm) throw err(403, 'Réservé à la direction');
+      const week = DATE.test(b.week || '') ? mondayOf(b.week) : null;
+      if (!week) throw err(400, 'Semaine invalide');
+      const sunday = new Date(Date.parse(week + 'T12:00:00Z') + 6 * 864e5).toISOString().slice(0, 10);
+      const moving = Object.values(((await redis('HGETALL', 'shifts:' + cm.id)) || []).reduce((o, v, i, a) => (i % 2 ? o : { ...o, [v]: JSON.parse(a[i + 1]) }), {}))
+        .filter((x) => x.status === 'confirmed' && x.date >= week && x.date <= sunday);
+      for (const x of moving) {
+        const [a1, a2] = x.start.split(':').map(Number), [b1, b2] = x.end.split(':').map(Number), m = b1 * 60 + b2 - a1 * 60 - a2;
+        const raw = x.task && await redis('HGET', 'tasks:' + cm.id, x.task);
+        if (raw) {
+          const t = JSON.parse(raw);
+          Object.assign(t, { due: x.date, done: false, doneAt: null, doneBy: null, estimate: (t.estimate || 0) >= m ? t.estimate : m, updatedAt: now });
+          await redis('HSET', 'tasks:' + cm.id, t.id, JSON.stringify(t));
+        } else {
+          const t = { id: crypto.randomBytes(6).toString('hex'), title: (x.note.split('\n')[0].trim() || 'Travail prévu').slice(0, 200), store: null, due: x.date, estimate: m > 0 ? m : null, done: false, createdBy: me.id, createdByName: me.firstName, createdAt: now };
+          await redis('HSET', 'tasks:' + cm.id, t.id, JSON.stringify(t));
+        }
+        await redis('HDEL', 'shifts:' + cm.id, x.id);
+      }
+      return res.json({ ok: true, moved: moving.length });
+    }
+
     // a closed week reopened for the CM to fill in: 'reopen' {week, message} and 'reclose' {week} (direction),
     // 'filled' {week} (the CM says they are done: the week closes again and the direction is told)
     if (['reopen', 'reclose', 'filled'].includes(b.action)) {

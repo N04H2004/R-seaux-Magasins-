@@ -1743,6 +1743,14 @@ window.startDashboard = (DATA) => {
         ro.append(ask);
       }
     }
+    if (!own && !cm.removed && inWeek.some(conf)) {
+      const mv = el('button', 'btn ghost', 'Passer tout le « Fait » de la semaine en « À faire »'); mv.type = 'button';
+      mv.addEventListener('click', async () => {
+        if (!confirm('Chaque shift de la semaine du ' + fShort.format(D(P.week)) + ' au ' + fShort.format(D(wEnd)) + ' devient une tâche « À faire » le même jour (avec sa note et sa durée prévue), et sort de la timesheet. Continuer ?')) return;
+        try { const r = await api('/api/shifts', { action: 'toplan', cm: P.cm, week: P.week }); toast(r.moved + ' shift' + (r.moved > 1 ? 's passés' : ' passé') + ' en « À faire ».'); loadWeek(); } catch (x) { toast(x.message); }
+      });
+      ro.append(mv);
+    }
     ro.hidden = !ro.childNodes.length;
     if (own && rw) $('#pl-foot').textContent = 'Semaine rouverte jusqu\'au ' + dot(untilText(rw)) + ' Appuie sur « J\'ai terminé » quand tout est rempli.';
     if (rw) $('#wk-sub').textContent += ' · rouverte';
