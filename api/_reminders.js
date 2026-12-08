@@ -33,9 +33,11 @@ async function remindEmptyWeeks() {
 }
 
 // Evening reminder (cron at 17:00 UTC, about 18 h in Paris): a CM with open tasks who logged no time today is asked to
-// note the time spent on them. Once a day at most.
+// note the time spent on them. Once a day at most, and never on the CM's days off.
+const DAYS_OFF = [0, 1, 2]; // Sunday, Monday, Tuesday (getUTCDay numbering)
 async function remindToday() {
   const today = parisNow().date, reminded = [];
+  if (DAYS_OFF.includes(new Date(today + 'T12:00:00Z').getUTCDay())) return { today, reminded, dayOff: true };
   for (const cm of (await allUsers()).filter((u) => u.role === 'cm' && !u.removed)) {
     const tasks = ((await redis('HGETALL', 'tasks:' + cm.id)) || []).filter((_, i) => i % 2).map((x) => JSON.parse(x)).filter((t) => !t.done);
     if (!tasks.length) continue;
