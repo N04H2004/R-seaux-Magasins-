@@ -190,6 +190,11 @@ footer { font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--li
 .k3 { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 12px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .k3 .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k3 .v { font-family: var(--font-display); font-weight: 700; font-stretch: 85%; font-size: clamp(26px, 8vw, 42px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-tot { grid-template-columns: 1fr 1fr; }
+.k3.k-plan { border-left: 5px solid var(--plan); background: var(--plan-soft); }
+.k3.k-done { border-left: 5px solid var(--done); background: var(--done-soft); }
+.k3.k-plan .l { color: var(--plan-ink); font-weight: 700; }
+.k3.k-done .l { color: var(--done-ink); font-weight: 700; }
 .k3 .s { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .headline { margin: 0; background: var(--accent-soft); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.45; }
 .accs { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
@@ -725,7 +730,7 @@ button.shift { cursor: pointer; }
         <button type="button" id="wk-next" aria-label="Semaine suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
     </div>
-    <section class="kpis3" id="pl-tot" aria-label="Totaux des shifts"></section>
+    <section class="kpis3 pl-tot" id="pl-tot" aria-label="Totaux des shifts"></section>
     <section class="pl-reopen" id="pl-reopen" hidden></section>
     <section class="pl-props" id="pl-props" hidden></section>
     <p class="pl-legend" id="pl-legend"><span><i style="background:var(--plan)"></i><b>À faire</b> : ce qui est prévu</span><span><i style="background:var(--done)"></i><b>Fait</b> : la timesheet, le temps réellement passé</span></p>
@@ -1697,16 +1702,22 @@ window.startDashboard = (DATA) => {
     const inWeek = shifts.filter((s) => s.date >= P.week && s.date <= wEnd);
     const wMin = inWeek.filter(conf).reduce((a, s) => a + mins(s), 0);
     const mMin = shifts.filter((s) => conf(s) && s.date >= mStart && s.date <= mEnd).reduce((a, s) => a + mins(s), 0);
-    const tile = (l, v, sub) => { const k = el('div', 'k3'); k.append(el('div', 'l', l), el('div', 'v', v), el('div', 's', sub)); return k; };
+    const tile = (l, v, sub, cls) => { const k = el('div', 'k3' + (cls ? ' ' + cls : '')); k.append(el('div', 'l', l), el('div', 'v', v), el('div', 's', sub)); return k; };
     const wPosts = weekPosts();
+    // the week's to-do (time planned on the tasks shown this week, done or not) next to the time really logged
+    const wTasks = (P.tasks || []).filter((t) => { const d = taskDay(t); return d >= P.week && d <= wEnd; });
+    const tMin = wTasks.reduce((a, t) => a + (t.estimate || 0), 0), tDone = wTasks.filter((t) => t.done).length;
+    const nShifts = inWeek.filter(conf).length;
+    const real = tile('Réalisé', hm(wMin), nShifts + ' shift' + (nShifts > 1 ? 's' : ''), 'k-done');
     $('#pl-tot').replaceChildren(
-      tile('Semaine', hm(wMin), inWeek.filter(conf).length + ' shift' + (inWeek.filter(conf).length > 1 ? 's' : '')),
-      tile(cap(fMonth.format(D(mid))), hm(mMin), 'au total'),
+      tile('À faire', hm(tMin), wTasks.length ? wTasks.length + ' tâche' + (wTasks.length > 1 ? 's' : '') + ' · ' + tDone + ' terminée' + (tDone > 1 ? 's' : '') : 'aucune tâche', 'k-plan'),
+      real,
+      tile(cap(fMonth.format(D(mid))), hm(mMin), 'réalisé au total'),
       tile('En attente', String(proposals.length), proposals.length > 1 ? 'propositions' : 'proposition'),
     );
-    // the week tile also counts the posts
+    // the « Réalisé » tile also counts the posts
     const pc = el('span', '', postsLabel(wPosts)); pc.id = 'pl-posts';
-    $('#pl-tot .k3 .s').append(el('br'), pc);
+    real.querySelector('.s').append(el('br'), pc);
 
     // proposals waiting for an answer, whatever their week
     const props = $('#pl-props');
