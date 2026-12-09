@@ -32,6 +32,28 @@ async function cmWork(cm, from, to) {
     posts: days.reduce((t, x) => t + x.postCount, 0),
     feedbacks: days.reduce((t, x) => t + x.posts.filter((p) => p.feedback).length, 0),
     days: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)),
+    tasks: await taskWork(cm, from, to, shifts),
+  };
+}
+
+// The CM's to-do over the period, for the meeting: time planned on the period's tasks, time really logged on each
+// (and without a task), how many are done, open or late, and what is planned for the 7 days after.
+async function taskWork(cm, from, to, shifts) {
+  const all = await hash('tasks:' + cm.id), today = parisNow().date;
+  const after = new Date(Date.parse(to + 'T12:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
+  const day = (t) => t.due || (t.done ? String(t.doneAt || '').slice(0, 10) : null);
+  const list = all.filter((t) => { const d = day(t); return d && d >= from && d <= to; });
+  const spent = {}; let untasked = 0;
+  for (const s of shifts) if (s.task) spent[s.task] = (spent[s.task] || 0) + mins(s); else untasked += mins(s);
+  const brief = (t) => ({ title: t.title, store: t.store || null, estimate: t.estimate || 0, minutes: spent[t.id] || 0, done: !!t.done, due: t.due || null });
+  const byTask = all.filter((t) => spent[t.id] || list.includes(t)).map(brief).sort((a, b) => b.minutes - a.minutes || b.estimate - a.estimate);
+  return {
+    planned: list.reduce((n, t) => n + (t.estimate || 0), 0),
+    count: list.length,
+    done: list.filter((t) => t.done).length,
+    late: all.filter((t) => !t.done && t.due && t.due < today && t.due <= to).length,
+    byTask, untasked,
+    next: all.filter((t) => !t.done && (!t.due || (t.due > to && t.due <= after))).map(brief).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9'))),
   };
 }
 

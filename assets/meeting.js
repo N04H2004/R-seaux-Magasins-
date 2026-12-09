@@ -319,148 +319,346 @@
     if (window.PptxGenJS) return Promise.resolve();
     return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/assets/vendor/pptxgen.bundle.js'; s.onload = ok; s.onerror = () => ko(new Error('Impossible de charger le générateur')); document.head.append(s); });
   }
-  $('#mt-ppt').addEventListener('click', async () => {
-    const b = $('#mt-ppt'); b.disabled = true; const label = b.textContent; b.textContent = 'Préparation de la présentation…';
-    try { await loadPptx(); await buildPpt(); window.App.toast('Présentation téléchargée.'); }
-    catch (x) { window.App.toast('Erreur : ' + x.message); }
-    b.disabled = false; b.textContent = label;
+  // choose the store(s) first: both, or a single one (its own colours; CM work and actions narrowed to it)
+  $('#mt-ppt').addEventListener('click', () => {
+    if (!S) return;
+    window.App.openSheet({
+      title: 'Présentation PowerPoint',
+      sub: 'Choisis le ou les magasins à présenter. Le travail du CM, les recommandations et les actions suivent ce choix.',
+      fields: [['store', 'Magasins', 'select', [['both', 'Les 2 magasins']].concat(S.DATA.stores.map((s) => [s.id, SHORT[s.id] || s.name]))]],
+      okLabel: 'Télécharger',
+      noFocus: true,
+      submit: async (v) => {
+        const b = $('#mt-ppt'), label = b.textContent; b.disabled = true; b.textContent = 'Préparation de la présentation…';
+        try { await loadPptx(); await buildPpt(v.store === 'both' ? S.DATA.stores.map((s) => s.id) : [v.store]); window.App.toast('Présentation téléchargée.'); }
+        catch (x) { window.App.toast('Erreur : ' + x.message); }
+        finally { b.disabled = false; b.textContent = label; }
+      },
+    });
   });
+  async function imageData(path) {
+    try {
+      const blob = await (await fetch(path)).blob();
+      return await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(blob); });
+    } catch (e) { return null; }
+  }
 
-  async function buildPpt() {
+  async function buildPpt(ids) {
     const { DATA, wk, r, meeting, monthly } = S;
+    const stores = DATA.stores.filter((s) => ids.includes(s.id)), one = stores.length === 1 ? stores[0] : null;
     const pptx = new window.PptxGenJS();
     pptx.layout = 'LAYOUT_WIDE'; // 13.333 x 7.5 in
-    pptx.title = 'Réunion réseaux sociaux du ' + meeting;
+    pptx.title = 'Réunion réseaux sociaux du ' + meeting + (one ? ' · ' + SHORT[one.id] : '');
     pptx.theme = { headFontFace: 'Arial', bodyFontFace: 'Calibri' };
     const INK = '16191F', MUTED = '5D6573', BG = 'F4F5F7', LINE = 'DDE0E6', GOOD = '1B7A46', BAD = 'B3261E', W = 13.333, M = 0.6;
+    const PLAN = '2F6FD6', PLAN_SOFT = 'EAF1FD', DONE = '1B7A46', DONE_SOFT = 'E8F5EE', GOLD = 'F2A900';
     const range = 'Semaine du ' + fShort.format(D(wk.cur.start)) + ' au ' + fShort.format(D(wk.cur.end));
+    const who = one ? SHORT[one.id] : stores.map((s) => SHORT[s.id]).join(' et ');
     pptx.defineSlideMaster({
       title: 'CONTENU', background: { color: 'FFFFFF' },
-      objects: [{ text: { text: 'Mes Réseaux · ' + range + ' · source : Instagram Insights', options: { x: M, y: 7.0, w: 10, h: 0.3, fontSize: 10, color: MUTED, margin: 0 } } }],
+      objects: [{ text: { text: 'Mes Réseaux · ' + who + ' · ' + range + ' · source : Instagram Insights', options: { x: M, y: 7.0, w: 11, h: 0.3, fontSize: 10, color: MUTED, margin: 0 } } }],
       slideNumber: { x: W - M - 0.6, y: 7.0, w: 0.6, h: 0.3, fontSize: 10, color: MUTED, align: 'right' },
     });
-    const slide = (title) => { const s = pptx.addSlide({ masterName: 'CONTENU' }); s.addText(title, { x: M, y: 0.35, w: W - 2 * M, h: 0.8, fontSize: 30, bold: true, color: INK, fontFace: 'Arial', margin: 0, valign: 'middle' }); return s; };
-    const card = (s, x, y, w, h) => s.addShape(pptx.shapes.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.12, fill: { color: BG }, line: { type: 'none' } });
     const chip = (s, id, x, y, w) => s.addText(SHORT[id], { shape: pptx.shapes.ROUNDED_RECTANGLE, rectRadius: 0.5, x, y, w: w || 2.8, h: 0.42, fill: { color: COLOR[id] }, color: 'FFFFFF', fontSize: 14, bold: true, align: 'center', valign: 'middle', margin: 0 });
-    const stat = (s, x, y, w, v, l, sub, subColor) => {
-      s.addText(v, { x, y, w, h: 0.7, fontSize: 32, bold: true, color: INK, fontFace: 'Arial', margin: 0, valign: 'bottom' });
-      s.addText(l, { x, y: y + 0.72, w, h: 0.32, fontSize: 13, color: INK, margin: 0 });
-      if (sub) s.addText(sub, { x, y: y + 1.02, w, h: 0.3, fontSize: 11.5, bold: !!subColor, color: subColor || MUTED, margin: 0 });
+    // every slide: a band in the store's colour (dark for slides about both), the title, the store chip
+    const slide = (title, id) => {
+      const s = pptx.addSlide({ masterName: 'CONTENU' });
+      s.addShape(pptx.shapes.RECTANGLE, { x: 0, y: 0, w: W, h: 0.14, fill: { color: id ? COLOR[id] : one ? COLOR[one.id] : INK }, line: { type: 'none' } });
+      s.addText(title, { x: M, y: 0.4, w: W - 2 * M - (id ? 3.1 : 0), h: 0.8, fontSize: 28, bold: true, color: INK, fontFace: 'Arial', margin: 0, valign: 'middle' });
+      if (id) chip(s, id, W - M - 2.8, 0.59);
+      return s;
     };
+    const card = (s, x, y, w, h, fill) => s.addShape(pptx.shapes.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.12, fill: { color: fill || BG }, line: { type: 'none' } });
+    const label = (s, text, x, y, w, color) => s.addText(text, { x, y, w, h: 0.35, fontSize: 13, bold: true, color: color || MUTED, margin: 0 });
+    const delta = (a, b) => (b ? { text: (a >= b ? '▲ ' : '▼ ') + pct(a, b) + ' vs sem. préc.', color: a >= b ? GOOD : BAD } : null);
+    // a key figure in its own card: value, label, a sub-line (coloured when it is a trend)
+    const kpi = (s, x, y, w, h, v, l, sub, fill, accent) => {
+      card(s, x, y, w, h, fill);
+      if (accent) s.addShape(pptx.shapes.RECTANGLE, { x, y: y + 0.2, w: 0.08, h: h - 0.4, fill: { color: accent }, line: { type: 'none' } });
+      s.addText(v, { x: x + 0.3, y: y + 0.2, w: w - 0.5, h: 0.8, fontSize: 36, bold: true, color: INK, fontFace: 'Arial', margin: 0, valign: 'bottom' });
+      s.addText(l, { x: x + 0.3, y: y + 1.02, w: w - 0.5, h: 0.32, fontSize: 13.5, color: INK, margin: 0 });
+      if (sub) s.addText(sub.text || sub, { x: x + 0.3, y: y + 1.34, w: w - 0.5, h: 0.32, fontSize: 12, bold: !!sub.color, color: sub.color || MUTED, margin: 0 });
+    };
+    const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+    const q = (t, n) => (/^[«"“]/.test(t) ? cut(t, n) : '« ' + cut(t, n) + ' »'); // titles may already be quoted
+    const inWeek = (s) => (s.posts || []).filter((p) => p.time.slice(0, 10) >= wk.cur.start && p.time.slice(0, 10) <= wk.cur.end).sort((a, b) => b.views - a.views);
+    const daysOfWeek = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk.cur.start, i));
+    const tableOpts = (x, y, w, colW, rowH) => ({ x, y, w, colW, fontSize: 12.5, color: INK, border: { type: 'solid', pt: 0.75, color: LINE }, fill: { color: 'FFFFFF' }, rowH: rowH || 0.45, valign: 'middle' });
+    const head = (cells) => cells.map((c) => ({ text: c.text || c, options: { bold: true, fill: { color: BG }, align: c.align || 'left' } }));
+    const w0 = r.work[0];
+    const tw = w0 && w0.tasks;
+    const forStores = (t) => !one || !t.store || t.store === one.id;
 
-    // 1. title
-    const t = pptx.addSlide(); t.background = { color: INK };
-    t.addText('Point réseaux sociaux', { x: M, y: 2.0, w: 12, h: 1.2, fontSize: 48, bold: true, color: 'FFFFFF', fontFace: 'Arial', margin: 0 });
-    t.addText(cap(fFull.format(D(meeting))) + ' · ' + range.toLowerCase(), { x: M, y: 3.25, w: 12, h: 0.6, fontSize: 20, color: 'D9DCE3', margin: 0 });
-    if (monthly) t.addText('Avec le rapport ' + window.MR.of(monthly) + ' ' + monthly.slice(0, 4), { x: M, y: 3.85, w: 12, h: 0.5, fontSize: 16, color: 'D9DCE3', italic: true, margin: 0 });
-    DATA.stores.forEach((s, i) => chip(t, s.id, M + i * 3.0, 4.8));
+    // 1. title, with the store photo(s)
+    const t = pptx.addSlide(); t.background = { color: one ? COLOR[one.id] : INK };
+    const pics = await Promise.all(stores.map((s) => imageData('/assets/' + s.id + '.jpg')));
+    const pw = 5.6;
+    pics.forEach((data, i) => { if (data) t.addImage({ data, x: W - pw, y: i * 7.5 / pics.length, w: pw, h: 7.5 / pics.length, sizing: { type: 'cover', w: pw, h: 7.5 / pics.length } }); });
+    t.addText('Point réseaux sociaux', { x: M, y: 1.7, w: W - pw - 2 * M + 0.3, h: 1.1, fontSize: 44, bold: true, color: 'FFFFFF', fontFace: 'Arial', margin: 0 });
+    t.addText(who, { x: M, y: 2.85, w: W - pw - 2 * M + 0.3, h: 0.9, fontSize: 22, bold: true, color: 'FFFFFF', margin: 0, valign: 'top' });
+    t.addText(cap(fFull.format(D(meeting))), { x: M, y: 3.95, w: W - pw - 2 * M, h: 0.45, fontSize: 18, color: 'F1F2F5', margin: 0 });
+    t.addText('Semaine présentée : du ' + fShort.format(D(wk.cur.start)) + ' au ' + fShort.format(D(wk.cur.end)), { x: M, y: 4.4, w: W - pw - 2 * M, h: 0.45, fontSize: 16, color: 'F1F2F5', margin: 0 });
+    if (monthly) t.addText('Avec le rapport ' + window.MR.of(monthly) + ' ' + monthly.slice(0, 4), { x: M, y: 4.85, w: W - pw - 2 * M, h: 0.45, fontSize: 15, italic: true, color: 'F1F2F5', margin: 0 });
+    if (!one) stores.forEach((s, i) => chip(t, s.id, M + i * 3.0, 5.8));
 
-    // 2. the week at a glance
-    const s2 = slide('Semaine du ' + fShort.format(D(wk.cur.start)) + ' au ' + fShort.format(D(wk.cur.end)) + ' en un coup d\'œil');
-    const cw = (W - 2 * M - 0.4) / 2;
-    DATA.stores.forEach((s, i) => {
-      const x = M + i * (cw + 0.4), c = wk.cur.stores[s.id], p = wk.prev && wk.prev.stores[s.id];
-      card(s2, x, 1.4, cw, 5.3); chip(s2, s.id, x + 0.3, 1.65);
-      const up = p && c.views >= p.views;
-      stat(s2, x + 0.3, 2.3, 1.9, int(c.views), 'vues', p ? pct(c.views, p.views) + ' vs sem. préc.' : '', p ? (up ? GOOD : BAD) : null);
-      stat(s2, x + 2.3, 2.3, 1.9, c.followersGained == null ? '—' : '+' + int(c.followersGained), 'nouveaux abonnés', int(c.followers) + ' au total');
-      stat(s2, x + 4.3, 2.3, 1.6, int(c.posts), 'publications', p ? p.posts + ' la semaine d\'avant' : '');
-      s2.addText([{ text: 'Meilleur post de la semaine', options: { bold: true, breakLine: true, fontSize: 13, color: MUTED } }, { text: c.topPost ? c.topPost.title + ' · ' + c.topPost.format + ' · ' + int(c.topPost.views) + ' vues' : 'Aucune publication cette semaine-là', options: { fontSize: 16, color: INK } }],
-        { x: x + 0.3, y: 4.05, w: cw - 0.6, h: 1.0, margin: 0, valign: 'top' });
-      s2.addText([{ text: 'Ce qu\'il faut retenir', options: { bold: true, breakLine: true, fontSize: 13, color: MUTED } }].concat((s.summary || []).slice(0, 2).map((x, j, a) => ({ text: x, options: { bullet: true, fontSize: 13, color: INK, breakLine: j < a.length - 1 } }))),
-        { x: x + 0.3, y: 5.05, w: cw - 0.6, h: 1.55, margin: 0, valign: 'top', paraSpaceAfter: 3 });
+    // 2. the three things to remember
+    const msgs = [];
+    for (const s of stores) {
+      const c = wk.cur.stores[s.id] || {}, p = wk.prev && wk.prev.stores[s.id], m = curMonthEntry(s);
+      msgs.push({ id: s.id, text: SHORT[s.id] + ' : ' + int(c.views) + ' vues' + (p && p.views ? ' (' + pct(c.views, p.views) + ' sur une semaine)' : '') + (c.topPost ? ', porté par ' + q(c.topPost.title, 60) + ' (' + int(c.topPost.views) + ' vues)' : ', aucune publication cette semaine') + '.' });
+      if (one && m) {
+        const n = window.MR.starsOf(m);
+        msgs.push({ id: s.id, text: 'Objectifs ' + window.MR.of(m.month) + ' : ' + n + ' étoile' + (n > 1 ? 's' : '') + ' sur 5 pour l\'instant, ' + int(m.actual.posts) + ' publication' + (m.actual.posts > 1 ? 's' : '') + ' sur ' + int(m.goals.posts) + ' visées et ' + int(m.actual.followers) + ' abonnés pour ' + int(m.goals.followers) + ' visés.' });
+      } else if (m) msgs[msgs.length - 1].text += ' Objectifs du mois : ' + window.MR.starsOf(m) + '/5 pour l\'instant.';
+    }
+    if (w0) msgs.push({ id: null, text: w0.cm.firstName + ' : ' + hm(w0.minutes) + ' de travail noté' + (tw && tw.planned ? ' pour ' + hm(tw.planned) + ' prévues' : '') + ', ' + (w0.posts || 0) + ' post' + ((w0.posts || 0) > 1 ? 's' : '') + ' sur ' + w0.postedDays + ' jour' + (w0.postedDays > 1 ? 's' : '') + (tw && tw.late ? ', ' + tw.late + ' tâche' + (tw.late > 1 ? 's' : '') + ' en retard' : '') + '.' });
+    const s2 = slide('L\'essentiel de la semaine');
+    msgs.slice(0, 3).forEach((x, i) => {
+      const y = 1.5 + i * 1.75, col = x.id ? COLOR[x.id] : PLAN;
+      card(s2, M, y, W - 2 * M, 1.5);
+      s2.addText(String(i + 1), { shape: pptx.shapes.OVAL, x: M + 0.35, y: y + 0.35, w: 0.8, h: 0.8, fill: { color: col }, color: 'FFFFFF', fontSize: 26, bold: true, align: 'center', valign: 'middle', margin: 0 });
+      s2.addText(x.text, { x: M + 1.5, y: y + 0.15, w: W - 2 * M - 1.8, h: 1.2, fontSize: 19, color: INK, margin: 0, valign: 'middle' });
     });
 
-    // 3–4. each store: week-by-week views + this week's posts
-    for (const s of DATA.stores) {
-      const sl = slide(SHORT[s.id] + ' : semaine par semaine');
-      const weeks = wk.list.slice(-8);
-      sl.addChart(pptx.charts.BAR, [{ name: 'Vues', labels: weeks.map((w) => fShort.format(D(w.end))), values: weeks.map((w) => (w.stores[s.id] || {}).views || 0) }], {
-        x: M, y: 1.3, w: 7.2, h: 5.4, chartColors: [COLOR[s.id]], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 11, dataLabelColor: INK, dataLabelFormatCode: '#,##0',
-        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: MUTED, catAxisLabelFontSize: 11, showLegend: false,
-        showTitle: true, title: 'Vues par semaine (semaine finissant le jour indiqué)', titleFontSize: 13, titleColor: INK,
+    for (const s of stores) {
+      const c = wk.cur.stores[s.id] || {}, p = wk.prev && wk.prev.stores[s.id], posts = inWeek(s), col = COLOR[s.id];
+      // 3. the week at a glance
+      const s3 = slide('La semaine en un coup d\'œil', s.id);
+      const kw = (W - 2 * M - 3 * 0.3) / 4;
+      kpi(s3, M, 1.45, kw, 1.85, int(c.views), 'vues', p ? delta(c.views, p.views) : null, null, col);
+      kpi(s3, M + (kw + 0.3), 1.45, kw, 1.85, c.followersGained == null ? '—' : '+' + int(c.followersGained), 'nouveaux abonnés', p && p.followersGained != null ? delta(c.followersGained, p.followersGained) : int(c.followers) + ' au total', null, col);
+      kpi(s3, M + 2 * (kw + 0.3), 1.45, kw, 1.85, int(c.posts), 'publications', (c.reels ? c.reels + ' Reel' + (c.reels > 1 ? 's' : '') + ' · ' : '') + (p ? p.posts + ' la semaine d\'avant' : ''), null, col);
+      kpi(s3, M + 3 * (kw + 0.3), 1.45, kw, 1.85, int(c.followers), 'abonnés au total', null, null, col);
+      card(s3, M, 3.6, 7.4, 3.15);
+      label(s3, 'Ce qu\'il faut retenir', M + 0.3, 3.8, 6.8);
+      s3.addText((s.summary || []).slice(0, 3).map((x, j, a) => ({ text: x, options: { bullet: true, breakLine: j < a.length - 1 } })), { x: M + 0.3, y: 4.2, w: 6.8, h: 2.4, fontSize: 13, color: INK, margin: 0, valign: 'top', paraSpaceAfter: 4 });
+      const bx = M + 7.7, bw = W - M - bx;
+      card(s3, bx, 3.6, bw, 3.15, 'FFFFFF');
+      s3.addShape(pptx.shapes.ROUNDED_RECTANGLE, { x: bx, y: 3.6, w: bw, h: 3.15, rectRadius: 0.12, fill: { type: 'none' }, line: { color: col, width: 1.5 } });
+      label(s3, '★ Meilleur post de la semaine', bx + 0.3, 3.8, bw - 0.6, col);
+      const tp = posts[0];
+      if (tp) {
+        s3.addText(cut(tp.title, 80), { x: bx + 0.3, y: 4.2, w: bw - 0.6, h: 0.8, fontSize: 16, bold: true, color: INK, margin: 0, valign: 'top' });
+        s3.addText(int(tp.views), { x: bx + 0.3, y: 5.0, w: bw - 0.6, h: 0.6, fontSize: 30, bold: true, color: col, fontFace: 'Arial', margin: 0 });
+        s3.addText(tp.format + ' · vues · ' + int(tp.interactions) + ' réactions · ' + int(tp.shares) + ' partages', { x: bx + 0.3, y: 5.6, w: bw - 0.6, h: 0.35, fontSize: 12, color: MUTED, margin: 0 });
+        if (tp.link) s3.addText('Voir sur Instagram →', { x: bx + 0.3, y: 6.1, w: bw - 0.6, h: 0.35, fontSize: 12.5, bold: true, color: col, margin: 0, hyperlink: { url: tp.link } });
+      } else s3.addText('Aucune publication cette semaine-là.', { x: bx + 0.3, y: 4.25, w: bw - 0.6, h: 0.5, fontSize: 14, color: MUTED, margin: 0 });
+
+      // 4. views day by day (when the posts went out) and week by week
+      const s4 = slide('Les vues, jour par jour et semaine par semaine', s.id);
+      const daily = daysOfWeek.map((d) => (s.daily || []).find((x) => x.date === d));
+      s4.addChart(pptx.charts.BAR, [{ name: 'Vues', labels: daysOfWeek.map((d) => cap(fDay.format(D(d))) + (posts.some((p) => p.time.slice(0, 10) === d) ? ' ●' : '')), values: daily.map((x) => (x && x.views) || 0) }], {
+        x: M, y: 1.35, w: 7.3, h: 4.1, chartColors: [col], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 11, dataLabelColor: INK, dataLabelFormatCode: '#,##0',
+        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: INK, catAxisLabelFontSize: 11, showLegend: false,
+        showTitle: true, title: 'Vues par jour (● = jour de publication)', titleFontSize: 13, titleColor: INK,
       });
-      const posts = (s.posts || []).filter((p) => p.time.slice(0, 10) >= wk.cur.start && p.time.slice(0, 10) <= wk.cur.end).sort((a, b) => b.views - a.views);
-      card(sl, 8.2, 1.4, W - M - 8.2, 5.3);
-      sl.addText('Publications de la semaine', { x: 8.45, y: 1.55, w: 4, h: 0.4, fontSize: 15, bold: true, color: INK, margin: 0 });
-      if (!posts.length) sl.addText('Aucune publication cette semaine-là.', { x: 8.45, y: 2.05, w: 4, h: 0.4, fontSize: 13, color: MUTED, margin: 0 });
-      posts.slice(0, 5).forEach((p, j) => sl.addText([
-        { text: p.title, options: { bold: true, fontSize: 13, color: INK, breakLine: true } },
-        { text: p.format + ' · ' + int(p.views) + ' vues · ' + int(p.interactions) + ' réactions' + (p.shares ? ' · ' + p.shares + ' partages' : '') + (p.watch != null ? ' · ' + String(p.watch).replace('.', ',') + ' s vus' : ''), options: { fontSize: 11.5, color: MUTED } },
-      ], { x: 8.45, y: 2.05 + j * 0.9, w: W - M - 8.7, h: 0.8, margin: 0, valign: 'top' }));
-    }
+      const byDay = posts.slice().sort((a, b) => a.time.localeCompare(b.time));
+      s4.addText(byDay.length ? byDay.slice(0, 5).map((p, j, a) => ({ text: cap(fDay.format(D(p.time.slice(0, 10)))) + ' : ' + p.format + ' ' + q(p.title, 55) + ' · ' + int(p.views) + ' vues', options: { bullet: true, breakLine: j < a.length - 1 } })) : 'Aucune publication cette semaine-là : les vues viennent des anciens posts.',
+        { x: M, y: 5.55, w: 7.3, h: 1.3, fontSize: 11.5, color: INK, margin: 0, valign: 'top' });
+      const weeks = wk.list.slice(-8);
+      s4.addChart(pptx.charts.BAR, [{ name: 'Vues', labels: weeks.map((w) => fShort.format(D(w.end))), values: weeks.map((w) => (w.stores[s.id] || {}).views || 0) }], {
+        x: 8.2, y: 1.35, w: W - M - 8.2, h: 5.4, chartColors: [col], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelColor: INK, dataLabelFormatCode: '#,##0',
+        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: MUTED, catAxisLabelFontSize: 10, showLegend: false,
+        showTitle: true, title: 'Vues par semaine (8 dernières)', titleFontSize: 13, titleColor: INK,
+      });
 
-    // 5. CM work
-    const s5 = slide('Travail du community manager');
-    if (!r.work.length) s5.addText('Aucun community manager inscrit sur cette semaine-là.', { x: M, y: 1.5, w: 10, h: 0.5, fontSize: 16, color: MUTED, margin: 0 });
-    const w0 = r.work[0];
-    if (w0) {
-      card(s5, M, 1.35, 3.3, 5.35);
-      s5.addText(w0.cm.firstName, { x: M + 0.3, y: 1.55, w: 2.8, h: 0.45, fontSize: 18, bold: true, color: INK, margin: 0 });
-      stat(s5, M + 0.3, 2.1, 2.8, hm(w0.minutes), 'de travail', w0.shifts + ' shift' + (w0.shifts > 1 ? 's' : ''));
-      stat(s5, M + 0.3, 3.6, 2.8, String(w0.posts || 0), 'posts publiés', w0.postedDays + ' jour' + (w0.postedDays > 1 ? 's' : '') + ' sur 7');
-      stat(s5, M + 0.3, 5.0, 2.8, String(w0.feedbacks), 'retours de la direction', '');
-      const rows = [[{ text: 'Jour', options: { bold: true } }, { text: 'Heures', options: { bold: true, align: 'right' } }, { text: 'Post publié', options: { bold: true } }, { text: 'Retour de la direction', options: { bold: true } }]];
-      for (let i = 0; i < 7; i++) {
-        const date = addDays(wk.cur.start, i), x = w0.days.find((y) => y.date === date) || { minutes: 0 };
-        rows.push([cap(fDay.format(D(date))), { text: x.minutes ? hm(x.minutes) : '—', options: { align: 'right' } }, x.posted ? '✓ ' + (x.post || 'posté') : (x.post || '—'), x.feedback || '']);
+      // 5. podium: the 3 best posts in detail, and the weakest one to discuss
+      const recent = (s.posts || []).filter((p) => p.time.slice(0, 10) > addDays(wk.cur.end, -30) && p.time.slice(0, 10) <= wk.cur.end).sort((a, b) => b.views - a.views);
+      const pool = posts.length ? posts : recent;
+      const s5 = slide(posts.length ? 'Le podium des posts de la semaine' : 'Pas de post cette semaine : le podium des 30 derniers jours', s.id);
+      const pcw = (W - 2 * M - 0.6) / 3;
+      if (!pool.length) s5.addText('Aucune publication sur les 30 derniers jours.', { x: M, y: 1.6, w: 10, h: 0.5, fontSize: 16, color: MUTED, margin: 0 });
+      pool.slice(0, 3).forEach((p, j) => {
+        const x = M + j * (pcw + 0.3);
+        card(s5, x, 1.4, pcw, 4.55);
+        s5.addText(String(j + 1), { shape: pptx.shapes.OVAL, x: x + 0.25, y: 1.6, w: 0.6, h: 0.6, fill: { color: j ? (j === 1 ? '9AA0AB' : 'B87333') : GOLD }, color: 'FFFFFF', fontSize: 20, bold: true, align: 'center', valign: 'middle', margin: 0 });
+        s5.addText(p.format + ' · ' + fShort.format(D(p.time.slice(0, 10))), { x: x + 1.0, y: 1.65, w: pcw - 1.2, h: 0.5, fontSize: 12.5, color: MUTED, margin: 0, valign: 'middle' });
+        s5.addText(cut(p.title, 70), { x: x + 0.25, y: 2.3, w: pcw - 0.5, h: 0.75, fontSize: 15, bold: true, color: INK, margin: 0, valign: 'top' });
+        const rows = [['Vues', int(p.views)], ['Comptes touchés', int(p.reach)], ['J\'aime', int(p.likes)], ['Commentaires', int(p.comments)], ['Enregistrements', int(p.saves)], ['Partages', int(p.shares)]];
+        if (p.watch != null) rows.push(['Durée vue en moyenne', String(p.watch).replace('.', ',') + ' s']);
+        if (p.skip != null) rows.push(['Swipe avant 3 s', String(p.skip).replace('.', ',') + ' %']);
+        s5.addTable(rows.map(([a, b], k) => [{ text: a, options: { color: MUTED } }, { text: b, options: { align: 'right', bold: k === 0, color: k === 0 ? col : INK } }]),
+          { x: x + 0.25, y: 3.1, w: pcw - 0.5, colW: [pcw - 0.5 - 1.3, 1.3], fontSize: 12, rowH: 0.29, border: { type: 'none' }, margin: 0 });
+        if (p.link) s5.addText('Voir sur Instagram →', { x: x + 0.25, y: 5.5, w: pcw - 0.5, h: 0.3, fontSize: 12, bold: true, color: col, margin: 0, hyperlink: { url: p.link } });
+      });
+      const worst = pool.length > 3 ? pool[pool.length - 1] : null;
+      s5.addText(worst ? [{ text: 'À analyser : ', options: { bold: true, color: BAD } }, { text: worst.format + ' ' + q(worst.title, 70) + ' · ' + int(worst.views) + ' vues · ' + int(worst.interactions) + ' réactions. Qu\'est-ce qui a moins marché (accroche, sujet, horaire, cover) ?' }]
+        : [{ text: 'Question pour la réunion : ', options: { bold: true, color: col } }, { text: 'qu\'est-ce qui a fait la différence sur le n° 1, et comment le refaire cette semaine ?' }],
+      { x: M, y: 6.1, w: W - 2 * M, h: 0.7, fontSize: 13, color: INK, margin: 0, valign: 'middle' });
+
+      // 6. which formats work, and the followers over the month
+      const s6 = slide('Quel format marche le mieux ? Et les abonnés ?', s.id);
+      const f28 = (s.posts || []).filter((p) => p.time.slice(0, 10) > addDays(wk.cur.end, -28) && p.time.slice(0, 10) <= wk.cur.end);
+      const fm = {}; for (const p of f28) (fm[p.format] = fm[p.format] || []).push(p.views || 0);
+      const fk = Object.keys(fm).sort((a, b) => fm[b].reduce((x, y) => x + y, 0) / fm[b].length - fm[a].reduce((x, y) => x + y, 0) / fm[a].length);
+      if (fk.length) s6.addChart(pptx.charts.BAR, [{ name: 'Vues moyennes', labels: fk.map((k) => k + ' (' + fm[k].length + ')'), values: fk.map((k) => Math.round(fm[k].reduce((x, y) => x + y, 0) / fm[k].length)) }], {
+        x: M, y: 1.35, w: 5.9, h: 4.6, chartColors: [col], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 12, dataLabelColor: INK, dataLabelFormatCode: '#,##0',
+        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: INK, catAxisLabelFontSize: 12, showLegend: false,
+        showTitle: true, title: 'Vues moyennes par format (4 dernières semaines, nombre de posts)', titleFontSize: 12.5, titleColor: INK,
+      });
+      else s6.addText('Aucune publication sur les 4 dernières semaines.', { x: M, y: 1.6, w: 5.9, h: 0.5, fontSize: 14, color: MUTED, margin: 0 });
+      if (fk.length > 1) s6.addText('Le format ' + fk[0] + ' fait en moyenne ' + nf.format(Math.round((fm[fk[0]].reduce((x, y) => x + y, 0) / fm[fk[0]].length) / Math.max(1, fm[fk[fk.length - 1]].reduce((x, y) => x + y, 0) / fm[fk[fk.length - 1]].length) * 10) / 10) + ' fois plus de vues que le format ' + fk[fk.length - 1] + '.',
+        { x: M, y: 6.05, w: 5.9, h: 0.7, fontSize: 13, bold: true, color: INK, margin: 0 });
+      // followers rebuilt backwards from today's total and the daily gains
+      const dl = (s.daily || []).slice(-30), fol = []; let f = s.followers || 0;
+      for (let i = dl.length - 1; i >= 0; i--) { fol[i] = f; f -= dl[i].followers || 0; }
+      if (dl.length) s6.addChart(pptx.charts.LINE, [{ name: 'Abonnés', labels: dl.map((x, i) => (i % 5 === 0 || i === dl.length - 1 ? fShort.format(D(x.date)) : '')), values: fol }], {
+        x: 6.9, y: 1.35, w: W - M - 6.9, h: 4.6, chartColors: [col], lineSize: 3, lineDataSymbol: 'none', valGridLine: { color: 'EEEEEE', size: 0.5 }, catGridLine: { style: 'none' },
+        valAxisLabelColor: MUTED, valAxisLabelFontSize: 10, catAxisLabelColor: MUTED, catAxisLabelFontSize: 10, showLegend: false,
+        showTitle: true, title: 'Abonnés sur les 30 derniers jours', titleFontSize: 12.5, titleColor: INK,
+      });
+      if (dl.length) s6.addText('+' + int(fol[fol.length - 1] - (fol[0] - (dl[0].followers || 0))) + ' abonnés en 30 jours, ' + int(s.followers) + ' aujourd\'hui.', { x: 6.9, y: 6.05, w: W - M - 6.9, h: 0.7, fontSize: 13, bold: true, color: INK, margin: 0 });
+
+      // 7. audience: who follows, where from, when they are online
+      const a = s.audience || {};
+      const s7 = slide('Qui sont nos abonnés ?', s.id);
+      const sum = (l) => l.reduce((x, y) => x + y[1], 0) || 1;
+      if (a.ages && a.ages.length) s7.addChart(pptx.charts.BAR, [{ name: 'Âge', labels: a.ages.map((x) => x[0]), values: a.ages.map((x) => Math.round(x[1] / sum(a.ages) * 100)) }], {
+        x: M, y: 1.35, w: 5.9, h: 2.75, chartColors: [col], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelColor: INK, dataLabelFormatCode: '0"%"',
+        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: INK, catAxisLabelFontSize: 10.5, showLegend: false,
+        showTitle: true, title: 'Âge des abonnés (%)', titleFontSize: 12.5, titleColor: INK,
+      });
+      const cities = (a.cities || []).slice(0, 6);
+      if (cities.length) s7.addChart(pptx.charts.BAR, [{ name: 'Villes', labels: cities.map((x) => x[0]).reverse(), values: cities.map((x) => Math.round(x[1] / sum(a.cities) * 100)).reverse() }], {
+        x: M, y: 4.2, w: 5.9, h: 2.65, barDir: 'bar', chartColors: [col], showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelColor: INK, dataLabelFormatCode: '0"%"',
+        valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: INK, catAxisLabelFontSize: 10.5, showLegend: false,
+        showTitle: true, title: 'Villes principales (% des abonnés)', titleFontSize: 12.5, titleColor: INK,
+      });
+      if (a.hours && a.hours.length === 24) {
+        s7.addChart(pptx.charts.BAR, [{ name: 'En ligne', labels: a.hours.map((_, h) => (h % 3 === 0 ? h + ' h' : '')), values: a.hours }], {
+          x: 6.9, y: 1.35, w: W - M - 6.9, h: 4.4, chartColors: [col], valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLabelColor: MUTED, catAxisLabelFontSize: 10, showLegend: false, barGapWidthPct: 30,
+          showTitle: true, title: 'Abonnés en ligne selon l\'heure (moyenne)', titleFontSize: 12.5, titleColor: INK,
+        });
+        const best = a.hours.map((v, h) => [h, v]).sort((x, y) => y[1] - x[1]).slice(0, 3).map((x) => x[0]).sort((x, y) => x - y);
+        s7.addText([{ text: 'Meilleurs créneaux pour publier : ', options: { bold: true } }, { text: best.map((h) => h + ' h').join(', ') + ' (publier juste avant).' }], { x: 6.9, y: 5.9, w: W - M - 6.9, h: 0.5, fontSize: 13, color: INK, margin: 0 });
       }
-      s5.addTable(rows, { x: 4.2, y: 1.4, w: W - M - 4.2, colW: [1.2, 1.0, 3.0, W - M - 4.2 - 5.2], fontSize: 12, color: INK, border: { type: 'solid', pt: 0.75, color: LINE }, fill: { color: 'FFFFFF' }, rowH: 0.55, valign: 'middle' });
+      const local = cities[0] ? Math.round(cities[0][1] / sum(a.cities) * 100) : null;
+      if (local != null) s7.addText(local + ' % des abonnés sont à ' + cities[0][0] + (local >= 40 ? ' : le compte touche bien la clientèle locale.' : ' : il faut davantage parler aux clients du quartier.'), { x: 6.9, y: 6.35, w: W - M - 6.9, h: 0.5, fontSize: 12.5, color: MUTED, margin: 0 });
     }
 
-    // 6. monthly goals
-    const m0 = curMonthEntry(DATA.stores[0]);
-    const s6 = slide('Objectifs ' + (m0 ? window.MR.of(m0.month) : 'du mois') + ' : où en est-on ?');
-    DATA.stores.forEach((s, i) => {
-      const x = M + i * (cw + 0.4), m = curMonthEntry(s);
-      card(s6, x, 1.4, cw, 5.3); chip(s6, s.id, x + 0.3, 1.65);
+    // 8. monthly goals
+    const gw = stores.length === 1 ? W - 2 * M : (W - 2 * M - 0.4) / 2;
+    const m0 = curMonthEntry(stores[0]);
+    const s8 = slide('Objectifs ' + (m0 ? window.MR.of(m0.month) : 'du mois') + ' : où en est-on ?', one && one.id);
+    stores.forEach((s, i) => {
+      const x = M + i * (gw + 0.4), m = curMonthEntry(s);
+      card(s8, x, 1.4, gw, 5.3); if (!one) chip(s8, s.id, x + 0.3, 1.65);
       if (!m) return;
       const n = window.MR.starsOf(m);
-      s6.addText('★'.repeat(n) + '☆'.repeat(5 - n), { x: x + 3.3, y: 1.6, w: cw - 3.6, h: 0.5, fontSize: 24, color: 'F2A900', align: 'right', margin: 0 });
-      const rows = [[{ text: 'Objectif', options: { bold: true } }, { text: 'Réalisé', options: { bold: true, align: 'right' } }, { text: 'Visé', options: { bold: true, align: 'right' } }]];
+      s8.addText('★'.repeat(n) + '☆'.repeat(5 - n), { x: x + gw - 3.3, y: 1.6, w: 3.0, h: 0.5, fontSize: 24, color: GOLD, align: 'right', margin: 0 });
+      const rows = [head(['Objectif', { text: 'Réalisé', align: 'right' }, { text: 'Visé', align: 'right' }])];
       for (const g of goalRows(s, m)) rows.push([{ text: (g.ok ? '★ ' : '☆ ') + g.name, options: { color: g.ok ? GOOD : INK, bold: g.ok } }, { text: g.actual, options: { align: 'right' } }, { text: g.goal, options: { align: 'right' } }]);
-      s6.addTable(rows, { x: x + 0.3, y: 2.35, w: cw - 0.6, colW: [cw - 0.6 - 2.6, 1.3, 1.3], fontSize: 13, color: INK, border: { type: 'solid', pt: 0.75, color: LINE }, fill: { color: 'FFFFFF' }, rowH: 0.5 });
-      s6.addText(sentence('Chiffres du 1er au ' + fShort.format(D(m.through))), { x: x + 0.3, y: 6.15, w: cw - 0.6, h: 0.35, fontSize: 11.5, color: MUTED, margin: 0 });
+      s8.addTable(rows, tableOpts(x + 0.3, 2.35, gw - 0.6, [gw - 0.6 - 2.6, 1.3, 1.3], 0.5));
+      s8.addText(sentence('Chiffres du 1er au ' + fShort.format(D(m.through))), { x: x + 0.3, y: 6.15, w: gw - 0.6, h: 0.35, fontSize: 11.5, color: MUTED, margin: 0 });
     });
 
-    // 7–8. monthly report, the first meeting of the month
+    // 9–10. monthly report, the first meeting of the month
     if (monthly) {
       const work = await monthWork(monthly);
       const parts = reportData(monthly, work); const mw = parts.pop().work.filter((x) => x.minutes || x.postedDays);
-      const s7 = slide('Rapport ' + window.MR.of(monthly) + ' : la note finale');
-      parts.forEach((p, i) => {
-        const x = M + i * (cw + 0.4);
-        card(s7, x, 1.4, cw, 5.3); chip(s7, p.s.id, x + 0.3, 1.65);
-        if (p.stars != null) s7.addText('★'.repeat(p.stars) + '☆'.repeat(5 - p.stars), { x: x + 3.3, y: 1.6, w: cw - 3.6, h: 0.5, fontSize: 24, color: 'F2A900', align: 'right', margin: 0 });
-        const rows = [[{ text: 'Objectif', options: { bold: true } }, { text: 'Réalisé', options: { bold: true, align: 'right' } }, { text: 'Visé', options: { bold: true, align: 'right' } }]];
+      const sel = parts.filter((p) => ids.includes(p.s.id));
+      const s9 = slide('Rapport ' + window.MR.of(monthly) + ' : la note finale', one && one.id);
+      sel.forEach((p, i) => {
+        const x = M + i * (gw + 0.4);
+        card(s9, x, 1.4, gw, 5.3); if (!one) chip(s9, p.s.id, x + 0.3, 1.65);
+        if (p.stars != null) s9.addText('★'.repeat(p.stars) + '☆'.repeat(5 - p.stars), { x: x + gw - 3.3, y: 1.6, w: 3.0, h: 0.5, fontSize: 24, color: GOLD, align: 'right', margin: 0 });
+        const rows = [head(['Objectif', { text: 'Réalisé', align: 'right' }, { text: 'Visé', align: 'right' }])];
         for (const g of p.goals) rows.push([{ text: (g.ok ? '★ ' : '☆ ') + g.name, options: { color: g.ok ? GOOD : BAD, bold: g.ok } }, { text: g.actual, options: { align: 'right' } }, { text: g.goal, options: { align: 'right' } }]);
-        s7.addTable(rows, { x: x + 0.3, y: 2.35, w: cw - 0.6, colW: [cw - 0.6 - 2.6, 1.3, 1.3], fontSize: 13, color: INK, border: { type: 'solid', pt: 0.75, color: LINE }, fill: { color: 'FFFFFF' }, rowH: 0.48 });
-        if (p.r.summary.length) s7.addText(p.r.summary[0], { x: x + 0.3, y: 5.5, w: cw - 0.6, h: 1.0, fontSize: 12.5, color: INK, margin: 0, valign: 'top' });
+        s9.addTable(rows, tableOpts(x + 0.3, 2.35, gw - 0.6, [gw - 0.6 - 2.6, 1.3, 1.3], 0.48));
+        if (p.r.summary.length) s9.addText(p.r.summary[0], { x: x + 0.3, y: 5.5, w: gw - 0.6, h: 1.0, fontSize: 12.5, color: INK, margin: 0, valign: 'top' });
       });
-      const s8 = slide('Rapport ' + window.MR.of(monthly) + ' : meilleurs posts et priorités');
-      parts.forEach((p, i) => {
-        const x = M + i * (cw + 0.4);
-        card(s8, x, 1.4, cw, 4.6); chip(s8, p.s.id, x + 0.3, 1.65);
+      const s10 = slide('Rapport ' + window.MR.of(monthly) + ' : meilleurs posts et priorités', one && one.id);
+      sel.forEach((p, i) => {
+        const x = M + i * (gw + 0.4);
+        card(s10, x, 1.4, gw, 4.6); if (!one) chip(s10, p.s.id, x + 0.3, 1.65);
         const runs = [{ text: 'Meilleurs posts', options: { bold: true, fontSize: 13, color: MUTED, breakLine: true } }]
           .concat(p.r.topPosts.map((tp) => ({ text: tp.title + ' · ' + int(tp.views) + ' vues', options: { bullet: { type: 'number' }, fontSize: 13, color: INK, breakLine: true } })))
           .concat([{ text: ' ', options: { fontSize: 6, breakLine: true } }, { text: 'Priorités du mois', options: { bold: true, fontSize: 13, color: MUTED, breakLine: true } }])
           .concat(p.r.priorities.map((x2, j, a) => ({ text: x2, options: { bullet: true, fontSize: 13, color: INK, breakLine: j < a.length - 1 } })));
-        s8.addText(runs, { x: x + 0.3, y: 2.25, w: cw - 0.6, h: 3.6, margin: 0, valign: 'top', paraSpaceAfter: 3 });
+        s10.addText(runs, { x: x + 0.3, y: one ? 1.6 : 2.25, w: gw - 0.6, h: 3.6, margin: 0, valign: 'top', paraSpaceAfter: 3 });
       });
-      const line = mw.length ? mw.map((x) => x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shifts, ' + (x.posts || 0) + ' posts sur ' + x.postedDays + ' jours').join(' · ') : 'Aucune donnée de planning pour ce mois.';
-      s8.addText([{ text: 'Travail du CM sur le mois : ', options: { bold: true } }, { text: line }], { x: M, y: 6.2, w: W - 2 * M, h: 0.5, fontSize: 13, color: INK, margin: 0 });
+      const line = mw.length ? mw.map((x) => x.cm.firstName + (x.cm.removed ? ' (ancien compte)' : '') + ' : ' + hm(x.minutes) + ' sur ' + x.shifts + ' shifts, ' + (x.posts || 0) + ' posts sur ' + x.postedDays + ' jours').join(' · ') : 'Aucune donnée de planning sur le mois.';
+      s10.addText([{ text: 'Travail du CM sur le mois : ', options: { bold: true } }, { text: line }], { x: M, y: 6.2, w: W - 2 * M, h: 0.5, fontSize: 13, color: INK, margin: 0 });
     }
 
-    // last. actions
-    const s9 = slide('Actions');
-    const acts = r.actions.slice(0, 12);
-    const arows = [[{ text: 'Action', options: { bold: true } }, { text: 'Pour', options: { bold: true } }, { text: 'Statut', options: { bold: true } }]];
-    for (const a of acts) arows.push([a.text + (a.store ? ' (' + SHORT[a.store] + ')' : ''), a.owner === 'cm' ? 'Community manager' : 'Direction', { text: a.done ? '✓ Fait' : 'À faire', options: { color: a.done ? GOOD : BAD, bold: true } }]);
-    if (acts.length) s9.addTable(arows, { x: M, y: 1.4, w: W - 2 * M, colW: [W - 2 * M - 4.4, 2.6, 1.8], fontSize: 13, color: INK, border: { type: 'solid', pt: 0.75, color: LINE }, fill: { color: 'FFFFFF' }, rowH: 0.45, autoPage: true });
-    else s9.addText('Aucune action enregistrée. Notez les décisions de la réunion dans l\'appli (onglet Réunion).', { x: M, y: 1.5, w: W - 2 * M, h: 0.5, fontSize: 15, color: MUTED, margin: 0 });
-    s9.addText('Nouvelles décisions : à ajouter dans l\'appli pendant la réunion (onglet Réunion → Actions).', { x: M, y: 6.35, w: W - 2 * M, h: 0.4, fontSize: 12, italic: true, color: MUTED, margin: 0 });
+    // 11. CM: planned (to-do) vs done (timesheet), time per task
+    const s11 = slide('Travail du CM : prévu et réalisé', one && one.id);
+    if (!w0) s11.addText('Aucun community manager inscrit sur cette semaine-là.', { x: M, y: 1.5, w: 10, h: 0.5, fontSize: 16, color: MUTED, margin: 0 });
+    else {
+      const kh = 1.2, kx = M, kw2 = 3.4;
+      s11.addText(w0.cm.firstName, { x: kx, y: 1.3, w: kw2, h: 0.4, fontSize: 18, bold: true, color: INK, margin: 0 });
+      const small = (y, v, l, sub, fill, accent) => {
+        card(s11, kx, y, kw2, kh, fill);
+        s11.addShape(pptx.shapes.RECTANGLE, { x: kx, y: y + 0.15, w: 0.08, h: kh - 0.3, fill: { color: accent }, line: { type: 'none' } });
+        s11.addText(v, { x: kx + 0.3, y: y + 0.12, w: kw2 - 0.5, h: 0.6, fontSize: 28, bold: true, color: INK, fontFace: 'Arial', margin: 0, valign: 'bottom' });
+        s11.addText([{ text: l, options: { bold: true, color: accent } }, { text: sub ? ' · ' + sub : '', options: { color: MUTED } }], { x: kx + 0.3, y: y + 0.75, w: kw2 - 0.5, h: 0.32, fontSize: 12, margin: 0 });
+      };
+      small(1.8, hm(tw ? tw.planned : 0), 'À faire (prévu)', tw ? tw.count + ' tâche' + (tw.count > 1 ? 's' : '') : '', PLAN_SOFT, PLAN);
+      small(3.1, hm(w0.minutes), 'Réalisé (noté)', w0.shifts + ' shift' + (w0.shifts > 1 ? 's' : ''), DONE_SOFT, DONE);
+      small(4.4, String(w0.posts || 0), 'Posts publiés', w0.postedDays + ' j. sur 7', BG, INK);
+      small(5.7, tw ? tw.done + '/' + tw.count : '—', 'Tâches terminées', tw && tw.late ? tw.late + ' en retard' : 'aucune en retard', BG, tw && tw.late ? BAD : GOOD);
+      const rx = kx + kw2 + 0.4, rw = W - M - rx;
+      s11.addChart(pptx.charts.BAR, [{ name: 'Prévu', labels: ['Semaine'], values: [Math.round((tw ? tw.planned : 0) / 6) / 10] }, { name: 'Réalisé', labels: ['Semaine'], values: [Math.round(w0.minutes / 6) / 10] }], {
+        x: rx, y: 1.3, w: rw, h: 1.75, barDir: 'bar', barGrouping: 'clustered', chartColors: [PLAN, DONE], showValue: true, dataLabelFormatCode: '0.0" h"', dataLabelFontSize: 12, dataLabelColor: INK, dataLabelPosition: 'outEnd',
+        valAxisHidden: true, catAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, showLegend: true, legendPos: 'r', legendFontSize: 12,
+      });
+      const tasks = tw ? tw.byTask.filter(forStores).slice(0, 7) : [];
+      const rows = [head(['Tâche', 'Magasin', { text: 'Prévu', align: 'right' }, { text: 'Noté', align: 'right' }, 'Statut'])];
+      for (const x of tasks) rows.push([cut(x.title, 48), x.store ? SHORT[x.store].split(' ')[0] : '—', { text: x.estimate ? hm(x.estimate) : '—', options: { align: 'right', color: PLAN } }, { text: x.minutes ? hm(x.minutes) : '—', options: { align: 'right', color: DONE, bold: true } },
+        { text: x.done ? '✓ Terminée' : x.due && x.due < r.today ? 'En retard' : 'En cours', options: { color: x.done ? GOOD : x.due && x.due < r.today ? BAD : MUTED, bold: true } }]);
+      if (tw && tw.untasked) rows.push([{ text: 'Temps noté sans tâche', options: { italic: true, color: MUTED } }, '', '', { text: hm(tw.untasked), options: { align: 'right', color: DONE } }, '']);
+      if (rows.length > 1) s11.addTable(rows, tableOpts(rx, 3.25, rw, [rw - 4.6, 1.2, 1.0, 1.0, 1.4], 0.42));
+      else s11.addText('Aucune tâche cette semaine-là : le CM peut les prévoir dans l\'appli (Planning → « À faire »).', { x: rx, y: 3.4, w: rw, h: 0.6, fontSize: 14, color: MUTED, margin: 0 });
+    }
 
-    await pptx.writeFile({ fileName: 'Reunion reseaux ' + meeting + '.pptx' });
+    // 12. CM day by day, with the direction's feedback
+    if (w0) {
+      const s12 = slide('La semaine du CM, jour par jour', one && one.id);
+      const rows = [head(['Jour', { text: 'Heures', align: 'right' }, 'Post publié', 'Retour de la direction'])];
+      for (const date of daysOfWeek) {
+        const x = w0.days.find((y) => y.date === date) || { minutes: 0 };
+        const fb = (x.posts || []).filter((p) => p.feedback).map((p) => p.feedback).join(' / ') || x.feedback || '';
+        rows.push([cap(fDay.format(D(date))), { text: x.minutes ? hm(x.minutes) : '—', options: { align: 'right' } }, x.posted ? '✓ ' + ((x.posts || []).filter((p) => p.posted).map((p) => p.post).filter(Boolean).join(' + ') || x.post || 'posté') : (x.post || '—'), { text: cut(fb, 230), options: { fontSize: 10.5 } }]);
+      }
+      s12.addTable(rows, tableOpts(M, 1.4, W - 2 * M, [1.3, 1.0, 3.4, W - 2 * M - 5.7], 0.68));
+    }
+
+    // 13. recommendations and next week
+    const s13 = slide('Recommandations et semaine prochaine', one && one.id);
+    const lw = 7.6;
+    card(s13, M, 1.4, lw, 5.4);
+    label(s13, 'Recommandations', M + 0.3, 1.6, lw - 0.6);
+    const recoRuns = [];
+    stores.forEach((s) => {
+      if (!one) recoRuns.push({ text: SHORT[s.id], options: { bold: true, color: COLOR[s.id], fontSize: 13, breakLine: true } });
+      (s.recos || []).slice(0, one ? 4 : 2).forEach(([tt, tx]) => recoRuns.push({ text: tt + ' : ', options: { bold: true, bullet: true, fontSize: 12.5, color: INK } }, { text: tx, options: { fontSize: 12, color: INK, breakLine: true } }));
+    });
+    if (recoRuns.length) recoRuns[recoRuns.length - 1].options.breakLine = false;
+    s13.addText(recoRuns.length ? recoRuns : 'Pas de recommandation pour l\'instant.', { x: M + 0.3, y: 2.0, w: lw - 0.6, h: 4.6, margin: 0, valign: 'top', paraSpaceAfter: 5 });
+    const nx = M + lw + 0.3, nw = W - M - nx;
+    card(s13, nx, 1.4, nw, 5.4, PLAN_SOFT);
+    label(s13, 'Prévu la semaine prochaine (À faire)', nx + 0.3, 1.6, nw - 0.6, PLAN);
+    const next = tw ? tw.next.filter(forStores).slice(0, 8) : [];
+    s13.addText(next.length ? next.map((x, j, a) => ({ text: cut(x.title, 60) + (x.due ? ' · ' + fDay.format(D(x.due)) : '') + (x.estimate ? ' · ' + hm(x.estimate) : ''), options: { bullet: true, breakLine: j < a.length - 1 } })) : 'Rien de prévu pour l\'instant : à définir ensemble pendant la réunion, puis à noter dans « À faire ».',
+      { x: nx + 0.3, y: 2.0, w: nw - 0.6, h: 4.6, fontSize: 12.5, color: INK, margin: 0, valign: 'top', paraSpaceAfter: 4 });
+
+    // 14. actions
+    const s14 = slide('Actions', one && one.id);
+    const acts = r.actions.filter((a) => !a.store || ids.includes(a.store)).slice(0, 12);
+    const arows = [head(['Action', 'Pour', 'Statut'])];
+    for (const a of acts) arows.push([a.text + (a.store && !one ? ' (' + SHORT[a.store] + ')' : ''), a.owner === 'cm' ? 'Community manager' : 'Direction', { text: a.done ? '✓ Fait' : 'À faire', options: { color: a.done ? GOOD : BAD, bold: true } }]);
+    if (acts.length) s14.addTable(arows, { ...tableOpts(M, 1.4, W - 2 * M, [W - 2 * M - 4.4, 2.6, 1.8], 0.45), fontSize: 13, autoPage: true });
+    else s14.addText('Aucune action enregistrée. Notez les décisions de la réunion dans l\'appli (onglet Réunion).', { x: M, y: 1.5, w: W - 2 * M, h: 0.5, fontSize: 15, color: MUTED, margin: 0 });
+    s14.addText('Nouvelles décisions : à ajouter dans l\'appli pendant la réunion (onglet Réunion → Actions).', { x: M, y: 6.35, w: W - 2 * M, h: 0.4, fontSize: 12, italic: true, color: MUTED, margin: 0 });
+
+    // 15. closing
+    const e = pptx.addSlide(); e.background = { color: one ? COLOR[one.id] : INK };
+    e.addText('Merci !', { x: M, y: 2.0, w: W - 2 * M, h: 1.2, fontSize: 48, bold: true, color: 'FFFFFF', fontFace: 'Arial', margin: 0 });
+    e.addText('Prochaine réunion : ' + fLong.format(D(addDays(meeting, 7))), { x: M, y: 3.3, w: W - 2 * M, h: 0.6, fontSize: 22, color: 'F1F2F5', margin: 0 });
+    const open = r.actions.filter((a) => !a.done && (!a.store || ids.includes(a.store))).slice(0, 3);
+    if (open.length) e.addText([{ text: 'D\'ici là :', options: { bold: true, breakLine: true } }].concat(open.map((a, j) => ({ text: a.text, options: { bullet: true, breakLine: j < open.length - 1 } }))), { x: M, y: 4.2, w: W - 2 * M, h: 2.2, fontSize: 16, color: 'FFFFFF', margin: 0, valign: 'top' });
+
+    await pptx.writeFile({ fileName: 'Reunion reseaux ' + meeting + (one ? ' ' + (one.id === 'cessole' ? 'Intermarche' : 'Netto') : '') + '.pptx' });
   }
 
   window.Meeting = { open };
