@@ -1831,7 +1831,7 @@ window.startDashboard = (DATA) => {
     const info = el('div', 't');
     const late = !t.done && t.due && t.due < P.today;
     const meta = [t.store ? STORE_NAME[t.store] : null, late ? 'prévue le ' + fShort.format(D(t.due)) : !t.done && !t.due ? 'sans date' : null,
-      (t.spent ? hm(t.spent) + ' passées' : 'pas encore de temps noté') + (t.estimate ? ' / ' + hm(t.estimate) + ' prévues' : ''),
+      (t.estimate ? 'durée prévue ' + hm(t.estimate) : null), (t.spent ? 'temps noté : ' + hm(t.spent) : null),
       t.createdBy !== cm.id ? 'ajoutée par ' + t.createdByName : null].filter(Boolean).join(' · ');
     const sm = el('small', '', meta); if (late) sm.prepend(el('span', 'late', 'En retard · '));
     info.append(el('b', '', t.title), sm);
