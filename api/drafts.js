@@ -5,7 +5,7 @@
 // GET → {drafts}: with the key, every draft of the last 60 days (to skip the posts already handled);
 //       for a manager, the ones waiting for review.
 // POST 'add' {mediaId, store, time, permalink, format, caption, thumb, stats, text} (key only; once per post);
-//      'publish' {id, text} and 'dismiss' {id} (managers).
+//      'publish' {id, text}, 'dismiss' {id} and 'restore' {id} (a dismissed one back to review) (managers).
 const { redis, err, fail, jsonBody, allUsers, requireUser, notifyUsers, dayView, MAX_POSTS } = require('./_lib');
 
 const STORES = { cessole: 'Intermarché Cessole', netto: 'Netto Temple' };
@@ -28,7 +28,10 @@ module.exports = async (req, res) => {
         const since = new Date(Date.now() - 60 * 864e5).toISOString();
         return res.json({ ok: true, drafts: list.filter((d) => d.time > since).map((d) => ({ id: d.id, store: d.store, time: d.time, status: d.status })) });
       }
-      return res.json({ ok: true, drafts: me.role === 'manager' ? list.filter((d) => d.status === 'pending').sort((a, b) => a.time.localeCompare(b.time)) : [] });
+      if (me.role !== 'manager') return res.json({ ok: true, drafts: [], dismissed: [] });
+      const week = new Date(Date.now() - 14 * 864e5).toISOString();
+      return res.json({ ok: true, drafts: list.filter((d) => d.status === 'pending').sort((a, b) => a.time.localeCompare(b.time)),
+        dismissed: list.filter((d) => d.status === 'dismissed' && d.doneAt > week).sort((a, b) => b.doneAt.localeCompare(a.doneAt)) });
     }
     if (req.method !== 'POST') throw err(405, 'Méthode non permise');
     const b = await jsonBody(req);
@@ -57,6 +60,16 @@ module.exports = async (req, res) => {
       return res.json({ ok: true, draft: d, notified: managers.length });
     }
 
+    if (b.action === 'restore') {
+      if (me.role !== 'manager') throw err(403, 'Réservé aux managers');
+      const raw = await redis('HGET', 'drafts', str(b.id, 40));
+      if (!raw) throw err(404, 'Retour introuvable');
+      const d = JSON.parse(raw);
+      if (d.status !== 'dismissed') throw err(409, 'Ce retour n\'est pas écarté');
+      Object.assign(d, { status: 'pending', restoredBy: me.firstName, restoredAt: now }); delete d.doneBy; delete d.doneAt;
+      await redis('HSET', 'drafts', d.id, JSON.stringify(d));
+      return res.json({ ok: true });
+    }
     if (b.action === 'publish' || b.action === 'dismiss') {
       if (me.role !== 'manager') throw err(403, 'Réservé aux managers');
       const raw = await redis('HGET', 'drafts', str(b.id, 40));

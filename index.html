@@ -547,6 +547,7 @@ button.shift { cursor: pointer; }
           <button type="button" data-act="code">Changer mon code</button>
           <button type="button" data-act="reset" id="menu-reset" hidden>Réinitialiser le code d'un compte</button>
           <button type="button" data-act="invites" id="menu-invites" hidden>Codes d'invitation</button>
+          <button type="button" data-act="drafts" id="menu-drafts" hidden>Retours préparés par Claude</button>
           <button type="button" data-act="roles" id="menu-roles" hidden>Rôles (direction, manager)</button>
           <button type="button" data-act="claude" id="menu-claude" hidden>Accès Claude</button>
           <button type="button" data-act="remove" id="menu-remove" class="danger" hidden>Supprimer un compte</button>
@@ -1453,6 +1454,7 @@ window.startDashboard = (DATA) => {
         },
       });
     }
+    if (act === 'drafts') { draftSkip.clear(); showDrafts(null, true); }
     if (act === 'roles') {
       const { users } = await api('/api/users');
       const team = users.filter((u) => u.role !== 'cm');
@@ -1493,14 +1495,26 @@ window.startDashboard = (DATA) => {
 
   // ---------- Claude's draft feedback on a new post (managers): review, edit, publish in one tap ----------
   const STORE_LABEL = { cessole: 'Intermarché Cessole', netto: 'Netto Temple' };
-  async function showDrafts(focus) {
+  const draftSkip = new Set(); // « Plus tard » in this visit: go on with the next one
+  async function showDrafts(focus, asked) {
     if (!me || me.role !== 'manager') return;
-    let drafts;
-    try { ({ drafts } = await api('/api/drafts')); } catch (x) { return; }
+    let drafts, dismissed;
+    try { ({ drafts, dismissed } = await api('/api/drafts')); } catch (x) { return; }
     if (location.hash.startsWith('#retour=')) history.replaceState(null, '', location.pathname + location.search);
-    if (!drafts.length) { if (focus) toast('Ce retour a déjà été traité.'); return; }
+    if (!drafts.length && asked && dismissed && dismissed.length && !sheet.open) { // nothing waiting: a dismissed one can come back
+      const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      openSheet({
+        title: 'Retours préparés par Claude', sub: 'Aucun retour en attente. Tu peux récupérer un retour écarté ces 14 derniers jours.',
+        fields: [['id', 'Retour écarté', 'select', dismissed.map((x) => [x.id, STORE_LABEL[x.store] + ' · ' + (x.format || 'post') + ' du ' + fmt.format(new Date(x.time)) + ' · ' + (x.caption || '').split('\n')[0].slice(0, 40)])]],
+        okLabel: 'Récupérer', noFocus: true,
+        submit: async (v) => { await api('/api/drafts', { action: 'restore', id: v.id }); setTimeout(() => showDrafts(v.id), 400); },
+      });
+      return;
+    }
+    if (!drafts.length) { if (focus || asked) toast(focus ? 'Ce retour a déjà été traité.' : 'Aucun retour en attente.'); return; }
     if (sheet.open) return; // never on top of another form
-    const d = drafts.find((x) => x.id === focus) || drafts[0];
+    const d = drafts.find((x) => x.id === focus) || drafts.find((x) => !draftSkip.has(x.id));
+    if (!d) return;
     const ago = Math.max(1, Math.round((Date.now() - Date.parse(d.time)) / 36e5));
     const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(d.time));
     const n = new Intl.NumberFormat('fr-FR'), s = d.stats || {};
@@ -1514,17 +1528,18 @@ window.startDashboard = (DATA) => {
     if (d.caption) info.append(el('p', 'draft-cap', d.caption.length > 160 ? d.caption.slice(0, 159) + '…' : d.caption));
     if (d.permalink) { const a = el('a', '', 'Voir le post sur Instagram'); a.href = d.permalink; a.target = '_blank'; a.rel = 'noopener'; info.append(a); }
     top.append(info);
-    const others = drafts.length - 1;
+    const others = drafts.length - 1, left = drafts.filter((x) => x.id !== d.id && !draftSkip.has(x.id)).length;
     const next = () => setTimeout(() => showDrafts(), 450);
     openSheet({
       title: d.cmName + ' a posté il y a ' + ago + ' h',
-      sub: cap(when) + '. Claude a préparé ce retour : modifie-le si besoin, puis publie-le. Il s\'ajoute au post de ce jour dans le planning de ' + d.cmName + ', qui est prévenu.' + (others ? ' (' + others + ' autre' + (others > 1 ? 's' : '') + ' en attente)' : ''),
+      sub: cap(when) + '. Claude a préparé ce retour : modifie-le si besoin, puis publie-le. Il s\'ajoute au post de ce jour dans le planning de ' + d.cmName + ', qui est prévenu.' + (others ? ' (' + others + ' autre' + (others > 1 ? 's' : '') + ' en attente. « Suivant » garde celui-ci pour plus tard ; tout se retrouve dans le menu, « Retours préparés par Claude ».)' : ' Tu le retrouves à tout moment dans le menu, « Retours préparés par Claude ».'),
       top, fields: [['text', 'Retour pour ' + d.cmName, 'textarea', null, d.text]],
-      okLabel: 'Publier', cancelLabel: 'Plus tard', removeLabel: 'Écarter', noFocus: true,
+      okLabel: 'Publier', cancelLabel: left ? 'Suivant' : 'Plus tard', removeLabel: 'Écarter', noFocus: true,
+      onCancel: () => { draftSkip.add(d.id); if (left) next(); },
       submit: async (v) => { await api('/api/drafts', { action: 'publish', id: d.id, text: v.text }); toast('Retour publié, ' + d.cmName + ' est prévenu.'); if (P.data) loadWeek(); next(); },
       remove: async () => {
-        if (!confirm('Écarter ce retour ? Il ne sera pas publié.')) throw Object.assign(new Error(''), { keepOpen: true });
-        await api('/api/drafts', { action: 'dismiss', id: d.id }); toast('Retour écarté.'); next();
+        if (!confirm('Écarter ce retour ? Il ne sera pas publié et disparaît de la liste.')) throw Object.assign(new Error(''), { keepOpen: true });
+        await api('/api/drafts', { action: 'dismiss', id: d.id }); toast('Retour écarté (récupérable 14 jours : menu, « Retours préparés par Claude »).'); next();
       },
     });
     const ta = $('#sheet-fields textarea'); if (ta) ta.style.minHeight = '240px';
@@ -1582,7 +1597,7 @@ window.startDashboard = (DATA) => {
   }
   $('#sheet-form').addEventListener('submit', (e) => { e.preventDefault(); runSheet(sheetCfg.submit); });
   $('#sheet-del').addEventListener('click', () => runSheet(sheetCfg.remove));
-  $('#sheet-cancel').addEventListener('click', () => sheet.close());
+  $('#sheet-cancel').addEventListener('click', () => { const c = sheetCfg; sheet.close(); if (c && c.onCancel) c.onCancel(); });
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
   let toastTimer;
@@ -1995,7 +2010,7 @@ window.startDashboard = (DATA) => {
     $('#hello').textContent = 'Bonjour ' + me.firstName;
     $('#avatar').textContent = me.firstName.charAt(0).toUpperCase();
     $('#menu-name').textContent = me.firstName; $('#menu-role').textContent = ROLE[me.role];
-    $('#menu-daysoff').hidden = me.role !== 'cm';
+    $('#menu-daysoff').hidden = me.role !== 'cm'; $('#menu-drafts').hidden = me.role !== 'manager';
     $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = $('#menu-claude').hidden = $('#menu-roles').hidden = isCm();
     $('.tabbar [data-tab="planning"] span').textContent = isCm() ? 'Mon planning' : 'Planning';
     window.App = { api, openSheet, toast, el, user: () => me, setTab };
