@@ -135,7 +135,10 @@ async function keyUser(req) {
   const h = String(req.headers.authorization || '').trim();
   if (!h) return null;
   const m = h.match(/(?:^|[\s:])(mr_[A-Za-z0-9_-]{30,})\s*$/); // tolerant of a doubled « Bearer » or a label pasted before the key
-  if (!m) throw err(401, 'Accès Claude : clé au mauvais format (elle doit commencer par mr_)');
+  if (!m) { // a safe hint, never the value: how the header looks
+    const parts = h.split(/\s+/), last = parts[parts.length - 1];
+    throw err(401, 'Accès Claude : clé au mauvais format (elle doit commencer par mr_). Reçu : ' + parts.length + ' mot(s), le premier « ' + (parts.length > 1 ? parts[0].slice(0, 12) : '…') + ' », le dernier de ' + last.length + ' caractères' + (h.includes('mr_') ? ', contient mr_' : ', sans mr_') + (/^proxy-injected$/.test(last) ? ' (valeur de remplacement : le proxy n\'a rien injecté)' : ''));
+  }
   const raw = await redis('GET', 'botkey');
   if (!raw) throw err(401, 'Accès Claude : aucune clé active (à créer dans le menu Accès Claude)');
   const k = JSON.parse(raw);
