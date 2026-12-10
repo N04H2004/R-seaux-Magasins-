@@ -402,6 +402,12 @@ button.shift { cursor: pointer; }
 .sheet form { padding: 20px 16px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
 .sheet h2 { margin: 0; font-size: 20px; }
 #sheet-sub { white-space: pre-line; margin: 0; }
+.draft-top { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.draft-thumb { width: 84px; height: 150px; object-fit: cover; border-radius: 10px; flex: none; background: var(--bg); }
+.draft-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 14px; }
+.draft-info small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.draft-cap { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; overflow-wrap: anywhere; }
+.draft-info a { color: var(--accent); font-weight: 600; font-size: 13.5px; }
 .sheet-code { margin: 0; font: 700 28px/1.2 var(--font-mono); letter-spacing: .04em; text-align: center; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; user-select: all; overflow-wrap: anywhere; }
 .sheet-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .sheet-btns #sheet-ok { flex: 1; max-width: 220px; }
@@ -541,6 +547,7 @@ button.shift { cursor: pointer; }
           <button type="button" data-act="code">Changer mon code</button>
           <button type="button" data-act="reset" id="menu-reset" hidden>Réinitialiser le code d'un compte</button>
           <button type="button" data-act="invites" id="menu-invites" hidden>Codes d'invitation</button>
+          <button type="button" data-act="roles" id="menu-roles" hidden>Rôles (direction, manager)</button>
           <button type="button" data-act="claude" id="menu-claude" hidden>Accès Claude</button>
           <button type="button" data-act="remove" id="menu-remove" class="danger" hidden>Supprimer un compte</button>
           <button type="button" data-act="logout" class="danger">Se déconnecter</button>
@@ -1334,7 +1341,7 @@ window.startDashboard = (DATA) => {
     if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'Erreur ' + r.status), { status: r.status });
     return j;
   };
-  const ROLE = { direction: 'Direction', cm: 'Community manager' };
+  const ROLE = { direction: 'Direction', manager: 'Manager', cm: 'Community manager' };
   let me = null;
 
   // ---------- sign-in ----------
@@ -1428,7 +1435,7 @@ window.startDashboard = (DATA) => {
       const { botKey } = await api('/api/users');
       openSheet({
         title: 'Accès Claude',
-        sub: 'Une clé permet à Claude de lire le planning et d\'écrire des retours sur les posts du CM, en ton nom (« ' + me.firstName + ' (via Claude) »). Rien d\'autre : pas de shifts, pas de comptes.\n\n'
+        sub: 'Une clé permet à Claude de lire le planning et de préparer les retours sur les nouveaux posts (les managers les relisent et les publient). Rien d\'autre : pas de shifts, pas de comptes.\n\n'
           + (botKey ? 'Accès actif, créé par ' + botKey.name + ' le ' + new Date(botKey.createdAt).toLocaleDateString('fr-FR') + '.' : 'Aucun accès actif.')
           + '\n\nUne nouvelle clé remplace l\'ancienne. Ne la colle jamais dans une conversation : seulement dans le formulaire sécurisé que Claude t\'affiche.',
         fields: [['what', 'Que faire ?', 'select', [['new', botKey ? 'Créer une nouvelle clé' : 'Créer la clé']].concat(botKey ? [['off', 'Désactiver l\'accès']] : [])]],
@@ -1446,19 +1453,34 @@ window.startDashboard = (DATA) => {
         },
       });
     }
+    if (act === 'roles') {
+      const { users } = await api('/api/users');
+      const team = users.filter((u) => u.role !== 'cm');
+      openSheet({
+        title: 'Rôles',
+        sub: 'Un manager a tous les droits de la direction et, en plus, écrit les retours sur les posts du CM : lui seul reçoit les retours préparés par Claude après chaque nouveau post. Actuellement : ' + team.map((u) => u.firstName + ' (' + ROLE[u.role].toLowerCase() + ')').join(', ') + '.',
+        fields: [['user', 'Compte', 'select', team.map((u) => [u.id, u.firstName + (u.id === me.id ? ' (toi)' : '') + ' · ' + ROLE[u.role]])], ['role', 'Nouveau rôle', 'select', [['manager', 'Manager'], ['direction', 'Direction']]]],
+        okLabel: 'Enregistrer', noFocus: true,
+        submit: async (v) => {
+          const r = await api('/api/users', { action: 'role', userId: v.user, role: v.role });
+          toast(r.user.firstName + ' est maintenant ' + ROLE[r.user.role].toLowerCase() + '.');
+          if (r.user.id === me.id) location.reload();
+        },
+      });
+    }
     if (act === 'invites') {
       const { invites } = await api('/api/users');
       const show = (c) => c || 'code de départ (non affichable)';
       openSheet({
         title: 'Codes d\'invitation',
         sub: 'Pour créer son compte, la personne choisit « Première connexion » et entre le code de son rôle. Générer un nouveau code désactive aussitôt l\'ancien (les comptes déjà créés ne sont pas touchés).\n\nCommunity manager : ' + show(invites.cm) + '\nDirection : ' + show(invites.direction),
-        fields: [['role', 'Générer un nouveau code pour', 'select', [['cm', 'Community manager'], ['direction', 'Direction']]]],
+        fields: [['role', 'Générer un nouveau code pour', 'select', [['cm', 'Community manager'], ['direction', 'Direction'], ['manager', 'Manager (direction + retours sur les posts)']]]],
         okLabel: 'Générer', noFocus: true,
         submit: async (v) => {
           const r = await api('/api/users', { action: 'invite', role: v.role });
           try { await navigator.clipboard.writeText(r.code); } catch (e) {}
           openSheet({
-            title: 'Nouveau code ' + (v.role === 'cm' ? 'community manager' : 'direction'),
+            title: 'Nouveau code ' + ({ cm: 'community manager', direction: 'direction', manager: 'manager' })[v.role],
             code: r.code, info: true,
             sub: 'Il est copié : envoie-le à la personne. L\'ancien code ne fonctionne plus.',
             fields: [], okLabel: 'Fermer', submit: async () => {},
@@ -1469,6 +1491,45 @@ window.startDashboard = (DATA) => {
     }
   }));
 
+  // ---------- Claude's draft feedback on a new post (managers): review, edit, publish in one tap ----------
+  const STORE_LABEL = { cessole: 'Intermarché Cessole', netto: 'Netto Temple' };
+  async function showDrafts(focus) {
+    if (!me || me.role !== 'manager') return;
+    let drafts;
+    try { ({ drafts } = await api('/api/drafts')); } catch (x) { return; }
+    if (location.hash.startsWith('#retour=')) history.replaceState(null, '', location.pathname + location.search);
+    if (!drafts.length) { if (focus) toast('Ce retour a déjà été traité.'); return; }
+    if (sheet.open) return; // never on top of another form
+    const d = drafts.find((x) => x.id === focus) || drafts[0];
+    const ago = Math.max(1, Math.round((Date.now() - Date.parse(d.time)) / 36e5));
+    const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(d.time));
+    const n = new Intl.NumberFormat('fr-FR'), s = d.stats || {};
+    const top = el('div', 'draft-top');
+    if (d.thumb) { const img = el('img', 'draft-thumb'); img.src = d.thumb; img.alt = 'Cover du post'; img.onerror = () => img.remove(); top.append(img); }
+    const info = el('div', 'draft-info');
+    const bits = [[s.views, 'vues'], [s.reach, 'comptes touchés'], [s.likes, 'j\'aime'], [s.comments, 'commentaires'], [s.shares, 'partages'], [s.saves, 'enregistrements']].filter(([v]) => v != null).map(([v, l]) => n.format(v) + ' ' + l);
+    if (s.watch != null) bits.push(String(s.watch).replace('.', ',') + ' s vues en moyenne');
+    info.append(el('b', '', STORE_LABEL[d.store] + (d.format ? ' · ' + d.format : '')));
+    if (bits.length) info.append(el('small', '', 'Au moment de l\'analyse : ' + bits.join(' · ')));
+    if (d.caption) info.append(el('p', 'draft-cap', d.caption.length > 160 ? d.caption.slice(0, 159) + '…' : d.caption));
+    if (d.permalink) { const a = el('a', '', 'Voir le post sur Instagram'); a.href = d.permalink; a.target = '_blank'; a.rel = 'noopener'; info.append(a); }
+    top.append(info);
+    const others = drafts.length - 1;
+    const next = () => setTimeout(() => showDrafts(), 450);
+    openSheet({
+      title: d.cmName + ' a posté il y a ' + ago + ' h',
+      sub: cap(when) + '. Claude a préparé ce retour : modifie-le si besoin, puis publie-le. Il s\'ajoute au post de ce jour dans le planning de ' + d.cmName + ', qui est prévenu.' + (others ? ' (' + others + ' autre' + (others > 1 ? 's' : '') + ' en attente)' : ''),
+      top, fields: [['text', 'Retour pour ' + d.cmName, 'textarea', null, d.text]],
+      okLabel: 'Publier', cancelLabel: 'Plus tard', removeLabel: 'Écarter', noFocus: true,
+      submit: async (v) => { await api('/api/drafts', { action: 'publish', id: d.id, text: v.text }); toast('Retour publié, ' + d.cmName + ' est prévenu.'); if (P.data) loadWeek(); next(); },
+      remove: async () => {
+        if (!confirm('Écarter ce retour ? Il ne sera pas publié.')) throw Object.assign(new Error(''), { keepOpen: true });
+        await api('/api/drafts', { action: 'dismiss', id: d.id }); toast('Retour écarté.'); next();
+      },
+    });
+    const ta = $('#sheet-fields textarea'); if (ta) ta.style.minHeight = '240px';
+  }
+
   // ---------- bottom sheet form ----------
   const sheet = $('#sheet');
   let sheetCfg = null;
@@ -1477,12 +1538,12 @@ window.startDashboard = (DATA) => {
     $('#sheet-title').textContent = cfg.title;
     $('#sheet-sub').hidden = !cfg.sub; $('#sheet-sub').textContent = cfg.sub || '';
     $('#sheet-err').hidden = true;
-    $('#sheet-del').hidden = !cfg.remove;
-    $('#sheet-cancel').hidden = !!cfg.info;
+    $('#sheet-del').hidden = !cfg.remove; $('#sheet-del').textContent = cfg.removeLabel || 'Supprimer';
+    $('#sheet-cancel').hidden = !!cfg.info; $('#sheet-cancel').textContent = cfg.cancelLabel || 'Annuler';
     $('#sheet-code').hidden = !cfg.code; $('#sheet-code').textContent = cfg.code || ''; $('#sheet-code').style.fontSize = cfg.code && cfg.code.length > 20 ? '16px' : '';
     $('#sheet-ok').textContent = cfg.okLabel || 'Enregistrer';
     $('#sheet-ok').className = 'btn' + (cfg.okClass ? ' ' + cfg.okClass : '');
-    const box = $('#sheet-fields'); box.replaceChildren();
+    const box = $('#sheet-fields'); box.replaceChildren(); if (cfg.top) box.append(cfg.top);
     const fieldEl = ([name, label, type, opts, value]) => {
       const l = el('label', 'fld'); l.append(el('span', '', label));
       let inp;
@@ -1572,7 +1633,7 @@ window.startDashboard = (DATA) => {
       renderWeek();
     } catch (x) {
       $('#pl-body').hidden = true; $('#pl-add').hidden = true;
-      $('#pl-empty').textContent = x.status === 404 && me.role === 'direction'
+      $('#pl-empty').textContent = x.status === 404 && !isCm()
         ? 'Aucun community manager n\'a encore créé son compte. Donne-lui le code d\'invitation « community manager » : il choisit « Première connexion » dans l\'appli.'
         : 'Impossible de charger le planning : ' + x.message;
       $('#pl-empty').hidden = false;
@@ -1651,7 +1712,7 @@ window.startDashboard = (DATA) => {
         const row = el('div', 'post-line');
         row.append(el('span', 'post-state', (many ? 'Post ' + (slot + 1) + ' · ' : '') + (p.posted ? '✓ Posté' : 'Pas de post noté')), el('span', 'post-what' + (p.post ? '' : ' muted'), p.post || '—'));
         item.append(row);
-        if (!P.data.cm.removed) item.append(feedbackBtn(slot, p, p.feedback ? 'Modifier le retour' : 'Ajouter un retour'));
+        if (!P.data.cm.removed && me.role === 'manager') item.append(feedbackBtn(slot, p, p.feedback ? 'Modifier le retour' : 'Ajouter un retour'));
       }
       if (p.feedback) {
         const fb = el('div', 'post-fb');
@@ -1662,7 +1723,7 @@ window.startDashboard = (DATA) => {
     });
     // another post the same day: once the last one is filled in
     const last = posts[posts.length - 1];
-    if (posts.length < MAX_POSTS && (last.posted || last.post) && !(own && lock) && !P.data.cm.removed) {
+    if (posts.length < MAX_POSTS && (last.posted || last.post) && !(own && lock) && !P.data.cm.removed && (own || me.role === 'manager')) {
       const add = el('button', 'btn ghost post-add', '+ Autre post ce jour'); add.type = 'button';
       if (own) add.addEventListener('click', () => { const n = { ...d, posts: posts.concat([{ posted: false, post: '' }]) }; P.data.days = { ...(P.data.days || {}), [date]: n }; const nb = postRow(date); box.replaceWith(nb); const t = nb.querySelectorAll('.post-text'); t[t.length - 1].focus(); });
       else add.addEventListener('click', () => feedbackSheet(posts.length, { posted: true, post: '' }));
@@ -1935,7 +1996,7 @@ window.startDashboard = (DATA) => {
     $('#avatar').textContent = me.firstName.charAt(0).toUpperCase();
     $('#menu-name').textContent = me.firstName; $('#menu-role').textContent = ROLE[me.role];
     $('#menu-daysoff').hidden = me.role !== 'cm';
-    $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = $('#menu-claude').hidden = me.role !== 'direction';
+    $('#menu-reset').hidden = $('#menu-invites').hidden = $('#menu-remove').hidden = $('#menu-claude').hidden = $('#menu-roles').hidden = isCm();
     $('.tabbar [data-tab="planning"] span').textContent = isCm() ? 'Mon planning' : 'Planning';
     window.App = { api, openSheet, toast, el, user: () => me, setTab };
     const deep = location.hash === '#planning';
@@ -1960,6 +2021,9 @@ window.startDashboard = (DATA) => {
         });
       } catch (x) {}
     }
+    // a manager: Claude's feedback on a new post, waiting to be published (opened from the notification, or at startup)
+    showDrafts(location.hash.startsWith('#retour=') ? location.hash.slice(8) : null);
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#retour=')) showDrafts(location.hash.slice(8)); });
   })();
 })();
 </script>

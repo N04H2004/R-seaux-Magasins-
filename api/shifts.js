@@ -7,7 +7,7 @@
 // Status: 'confirmed' (in the timesheet), 'proposed' (by the direction, waiting for the CM), 'declined'.
 // A CM can change a week until Sunday 23:59 Paris time; the direction can change anything at any time.
 const crypto = require('crypto');
-const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, mondayOf, reopenedWeeks, cmLocked, notifyUsers, dayView, MAX_POSTS } = require('./_lib');
+const { redis, err, fail, jsonBody, allUsers, publicUser, requireUser, parisNow, weekLocked, mondayOf, reopenedWeeks, cmLocked, notifyUsers, dayView, MAX_POSTS, isBoss } = require('./_lib');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dShort = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -50,7 +50,7 @@ module.exports = async (req, res) => {
       const shifts = all.filter((s) => s.date >= from && s.date <= to).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
       // proposals still waiting, whatever the week, so the CM always sees them
       const proposals = all.filter((s) => s.status === 'proposed').sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-      const cms = me.role === 'direction' ? (await allUsers()).filter((u) => u.role === 'cm').sort((a, b) => (!!a.removed - !!b.removed) || String(b.createdAt).localeCompare(String(a.createdAt))).map(publicUser) : [publicUser(me)];
+      const cms = isBoss(me) ? (await allUsers()).filter((u) => u.role === 'cm').sort((a, b) => (!!a.removed - !!b.removed) || String(b.createdAt).localeCompare(String(a.createdAt))).map(publicUser) : [publicUser(me)];
       const flat = (await redis('HGETALL', 'days:' + cm.id)) || [];
       const days = {};
       for (let i = 0; i < flat.length; i += 2) if (flat[i] >= from && flat[i] <= to) days[flat[i]] = dayView(JSON.parse(flat[i + 1]));
@@ -141,7 +141,7 @@ module.exports = async (req, res) => {
         const mine = Object.values(((await redis('HGETALL', 'shifts:' + cm.id)) || []).reduce((o, v, i, a) => (i % 2 ? o : { ...o, [v]: JSON.parse(a[i + 1]) }), {}))
           .filter((x) => x.status === 'confirmed' && x.date >= week && x.date <= sunday);
         const total = mine.reduce((t, x) => { const [a1, a2] = x.start.split(':').map(Number), [b1, b2] = x.end.split(':').map(Number); return t + b1 * 60 + b2 - a1 * 60 - a2; }, 0);
-        const directors = (await allUsers()).filter((u) => u.role === 'direction' && !u.removed).map((u) => u.id);
+        const directors = (await allUsers()).filter((u) => isBoss(u) && !u.removed).map((u) => u.id);
         await notifyUsers(directors, { title: 'Timesheet complétée', body: me.firstName + ' a rempli sa semaine ' + span + ' : ' + Math.floor(total / 60) + ' h' + (total % 60 ? String(total % 60).padStart(2, '0') : '') + ' sur ' + mine.length + ' shift' + (mine.length > 1 ? 's' : '') + '.', url: '/#planning' });
         return res.json({ ok: true });
       }
@@ -171,7 +171,7 @@ module.exports = async (req, res) => {
       if ('post' in b) p.post = String(b.post || '').trim().slice(0, 500);
       let newFeedback = false;
       if ('feedback' in b) {
-        if (isCm) throw err(403, 'Seule la direction laisse un retour');
+        if (me.role !== 'manager') throw err(403, 'Seul un manager laisse un retour sur les posts');
         const fb = String(b.feedback || '').trim().slice(0, 2000);
         newFeedback = !!fb && fb !== p.feedback;
         if (fb) Object.assign(p, { feedback: fb, feedbackBy: me.firstName, feedbackAt: now });
@@ -195,7 +195,7 @@ module.exports = async (req, res) => {
       s.reason = b.accept ? undefined : String(b.reason || '').trim().slice(0, 300);
       s.respondedAt = now;
       await store(s);
-      const directors = (await allUsers()).filter((u) => u.role === 'direction').map((u) => u.id);
+      const directors = (await allUsers()).filter((u) => isBoss(u) && !u.removed).map((u) => u.id);
       await notifyUsers(directors, {
         title: b.accept ? 'Shift accepté' : 'Shift refusé',
         body: me.firstName + (b.accept ? ' a accepté ' : ' a refusé ') + when(s) + (s.reason ? ' : « ' + s.reason + ' »' : '') + '.',

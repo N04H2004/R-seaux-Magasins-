@@ -60,7 +60,7 @@
     // the first meeting of a month adds the report of the month before; ?mois=AAAA-MM forces a given month
     const forced = new URLSearchParams(location.search).get('mois');
     const monthly = forced && DATA.reports && DATA.reports[forced] ? forced : +meeting.slice(8, 10) <= 7 && DATA.reports && DATA.reports[pm] ? pm : null;
-    S = { DATA, wk, r, meeting, monthly, me, isDir: me.role === 'direction' };
+    S = { DATA, wk, r, meeting, monthly, me, isDir: me.role !== 'cm' };
 
     $('#mt-when').textContent = (r.planned ? 'Réunion planifiée : ' + fLong.format(D(meeting)) + ' à ' + r.planned.time.replace(':', ' h ') : 'Prochaine réunion : ' + fLong.format(D(meeting)) + ' (non planifiée)') + ' · semaine du ' + fShort.format(D(wk.cur.start)) + ' au ' + fShort.format(D(wk.cur.end));
     $('#mt-pptnote').textContent = sentence('À ouvrir sur ordinateur, avec les chiffres jusqu\'au ' + fShort.format(D(wk.cur.end)) + (monthly ? ' et le rapport ' + window.MR.of(monthly) : ''));
@@ -215,7 +215,7 @@
     const { r } = S;
     const p = r.planned || { date: S.meeting, time: '10:00', duration: 45 };
     const firstOfMonth = (d) => +d.slice(8, 10) <= 7;
-    const dir = r.people.filter((u) => u.role === 'direction'), cms = r.people.filter((u) => u.role === 'cm');
+    const dir = r.people.filter((u) => u.role !== 'cm'), cms = r.people.filter((u) => u.role === 'cm');
     const names = (l) => l.map((u) => u.firstName).join(', ') || 'personne';
     const missing = r.people.filter((u) => !u.email).map((u) => u.firstName);
     window.App.openSheet({

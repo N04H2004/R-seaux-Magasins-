@@ -2,7 +2,7 @@
 // in the last complete week (Monday → Sunday), that week is reopened for them for 7 days, as if the direction had asked
 // (Planning → « Demander de remplir cette semaine »): a notification, and a reminder at every opening of the app until
 // they tap « J'ai terminé ». The direction is told. Each week is reopened automatically only once.
-const { redis, allUsers, parisNow, notifyUsers, daysOff } = require('./_lib');
+const { redis, allUsers, parisNow, notifyUsers, daysOff, isBoss } = require('./_lib');
 
 const addDays = (s, n) => new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const dShort = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -12,7 +12,7 @@ async function remindEmptyWeeks() {
   const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday
   const week = addDays(today, -dow - 7), sunday = addDays(week, 6);
   const users = await allUsers();
-  const directors = users.filter((u) => u.role === 'direction' && !u.removed).map((u) => u.id);
+  const directors = users.filter((u) => isBoss(u) && !u.removed).map((u) => u.id);
   const reminded = [];
   for (const cm of users.filter((u) => u.role === 'cm' && !u.removed)) {
     if (String(cm.createdAt || '').slice(0, 10) > sunday) continue; // not there yet that week

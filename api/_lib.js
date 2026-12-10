@@ -42,14 +42,18 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const INVITES = {
   direction: process.env.INVITE_DIRECTION ? sha(process.env.INVITE_DIRECTION.trim().toUpperCase()) : 'fecdbf68df4548a7b8625d937dac97d16b5f42ef9254129906e5e66cb3667fcb',
   cm: process.env.INVITE_CM ? sha(process.env.INVITE_CM.trim().toUpperCase()) : 'ab5f9300d73797d61ca6e53127e21a5160f08e6f8592a1cb632d92d41a5aeaae',
+  manager: process.env.INVITE_MANAGER ? sha(process.env.INVITE_MANAGER.trim().toUpperCase()) : null, // no built-in code: generated in the app
 };
-const INVITE_ROLES = ['cm', 'direction'];
+const INVITE_ROLES = ['cm', 'direction', 'manager'];
+// A manager has every right of the direction, plus the feedback on the CM's posts (and Claude's drafts of it).
+const BOSS = ['direction', 'manager'];
+const isBoss = (u) => !!u && BOSS.includes(u.role);
 async function roleForInvite(code) {
   const c = String(code || '').trim().toUpperCase();
   if (!c) return null;
   for (const role of INVITE_ROLES) {
     const current = await redis('GET', 'invite:' + role);
-    if (current ? current === c : INVITES[role] === sha(c)) return role;
+    if (current ? current === c : !!INVITES[role] && INVITES[role] === sha(c)) return role;
   }
   return null;
 }
@@ -57,7 +61,7 @@ async function roleForInvite(code) {
 async function newInvite(role) {
   if (!INVITE_ROLES.includes(role)) throw err(400, 'Rôle inconnu');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const code = (role === 'cm' ? 'CM-' : 'DIR-') + Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join('');
+  const code = ({ cm: 'CM-', direction: 'DIR-', manager: 'MGR-' })[role] + Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join('');
   await redis('SET', 'invite:' + role, code);
   return code;
 }
@@ -137,7 +141,7 @@ async function keyUser(req) {
   const k = JSON.parse(raw);
   const a = Buffer.from(sha(m[1]), 'hex'), b = Buffer.from(k.hash, 'hex');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw err(401, 'Accès Claude : ce n\'est pas la clé active (une autre a été créée depuis ?)');
-  return { id: 'claude', firstName: k.name + ' (via Claude)', role: 'direction', bot: true };
+  return { id: 'claude', firstName: k.name + ' (via Claude)', role: 'manager', bot: true };
 }
 async function newBotKey(me) {
   const key = 'mr_' + crypto.randomBytes(32).toString('base64url');
@@ -153,7 +157,9 @@ async function botKeyInfo() {
 async function requireUser(req, role, opts) {
   const u = (await currentUser(req)) || (opts && opts.allowKey ? await keyUser(req) : null);
   if (!u) throw err(401, 'Connexion nécessaire');
-  if (role && u.role !== role) throw err(403, 'Réservé à la direction');
+  if (role === 'direction' && !isBoss(u)) throw err(403, 'Réservé à la direction');
+  if (role === 'manager' && u.role !== 'manager') throw err(403, 'Réservé aux managers');
+  if (role === 'cm' && u.role !== 'cm') throw err(403, 'Réservé au community manager');
   return u;
 }
 
@@ -226,7 +232,7 @@ async function notifyUsers(ids, payload) {
 
 module.exports = {
   VAPID_PUBLIC_KEY, redis, err, fail, readBody, jsonBody,
-  roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, daysOff, EMAIL,
+  roleForInvite, newInvite, currentInvites, normName, cleanName, checkCode, setCode, getUser, saveUser, allUsers, activeUsers, publicUser, daysOff, EMAIL, isBoss,
   startSession, endSession, currentUser, requireUser, newBotKey, botKeyInfo,
   parisNow, sundayOf, mondayOf, weekLocked, reopenedWeeks, cmLocked, dayView, MAX_POSTS, push, validSub, notifyUsers,
 };

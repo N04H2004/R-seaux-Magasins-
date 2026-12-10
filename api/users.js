@@ -3,6 +3,7 @@
 // 'profile' {email} sets my own e-mail address (empty clears it), used for meeting invitations;
 // 'daysoff' {days: [0-6]} sets my days off (getUTCDay numbering): no evening reminder on them, greyed in the planning;
 // 'botkey' creates Claude's access key (direction; shown once, replaces the previous one), 'botkey-off' disables it;
+// 'role' {userId, role: 'direction'|'manager'} (direction or manager): a manager also writes the feedback on the CM's posts;
 // 'remove' an account (direction only): it can no longer sign in, its first name is freed, its timesheet stays readable.
 const { redis, err, fail, jsonBody, newInvite, currentInvites, normName, checkCode, setCode, getUser, saveUser, activeUsers, publicUser, requireUser, EMAIL, newBotKey, botKeyInfo } = require('./_lib');
 
@@ -59,6 +60,14 @@ module.exports = async (req, res) => {
       for (const ep of (await redis('SMEMBERS', 'usubs:' + u.id)) || []) await redis('HDEL', 'subs', ep);
       await redis('DEL', 'usubs:' + u.id);
       return res.json({ ok: true });
+    }
+    if (b.action === 'role') {
+      await requireUser(req, 'direction');
+      const u = await getUser(b.userId);
+      if (!u || u.removed) throw err(404, 'Compte introuvable');
+      if (u.role === 'cm' || !['direction', 'manager'].includes(b.role)) throw err(400, 'Seuls les comptes de la direction peuvent devenir manager (ou redevenir direction)');
+      u.role = b.role; await saveUser(u);
+      return res.json({ ok: true, user: publicUser(u) });
     }
     if (b.action === 'reset') {
       await requireUser(req, 'direction');

@@ -9,7 +9,7 @@
 //   GET also returns `planned` (the next planned meeting, until its day has passed) and, for the direction,
 //   `people`: the active accounts with their e-mail address, to invite them.
 const crypto = require('crypto');
-const { redis, err, fail, jsonBody, allUsers, activeUsers, publicUser, requireUser, parisNow, dayView } = require('./_lib');
+const { redis, err, fail, jsonBody, allUsers, activeUsers, publicUser, requireUser, parisNow, dayView, isBoss } = require('./_lib');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const hash = async (key) => {
@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const me = await requireUser(req);
-    const isDir = me.role === 'direction';
+    const isDir = isBoss(me);
     if (req.method === 'GET') {
       const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
       const today = parisNow().date;
