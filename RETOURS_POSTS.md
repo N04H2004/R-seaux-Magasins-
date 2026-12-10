@@ -53,9 +53,9 @@ Rien n'est publié sans un manager : Claude ne fait que proposer.
   - « les sous-titres sont là » quand c'est bien fait.
 - Ton direct, bienveillant et concret.
 - Structure :
-  1. Ce qui marche, en premier, en 2 ou 3 phrases.
-  2. « À améliorer pour la suite : », puis 2 à 4 tirets, chacun avec une action précise. Par exemple : « déplacer le texte du haut sous les 15 % du haut de l'écran », pas « attention au texte ».
-- 120 à 220 mots, en texte simple, sans markdown à part les tirets.
+  1. Ce qui marche, en premier, en 1 ou 2 phrases.
+  2. « À améliorer pour la suite : », puis 2 ou 3 tirets courts, chacun avec une action précise. Par exemple : « déplacer le texte du haut sous les 15 % du haut de l'écran », pas « attention au texte ».
+- Court : 60 à 110 mots au total, en texte simple, sans markdown à part les tirets. Une idée par phrase, pas de répétition des chiffres déjà affichés dans l'appli (en citer un ou deux au plus).
 - Un post très bon peut avoir un retour court. Ne pas inventer de défaut.
 
 ## Mise en place (déjà faite, pour mémoire)
