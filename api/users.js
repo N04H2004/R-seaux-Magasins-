@@ -1,7 +1,8 @@
 // GET: the active accounts and the current invitation codes (direction only).
 // POST 'invite' {role}: generate a new invitation code for that role (direction only); the previous one stops working. POST {action}: 'change' my own code, 'reset' someone's code (direction only),
 // 'profile' {email} sets my own e-mail address (empty clears it), used for meeting invitations;
-// 'daysoff' {days: [0-6]} sets my days off (getUTCDay numbering): no evening reminder on them, greyed in the planning;
+// 'daysoff' {days: [0-6], userId?} sets my days off (getUTCDay numbering): no evening reminder on them, greyed in the planning;
+//   with userId, the direction (or Claude's key) sets a CM's days off;
 // 'botkey' creates Claude's access key (direction; shown once, replaces the previous one), 'botkey-off' disables it;
 // 'role' {userId, role: 'direction'|'manager'} (direction or manager): a manager also writes the feedback on the CM's posts;
 // 'remove' an account (direction only): it can no longer sign in, its first name is freed, its timesheet stays readable.
@@ -30,7 +31,12 @@ module.exports = async (req, res) => {
       return res.json({ ok: true, user: publicUser(me) });
     }
     if (b.action === 'daysoff') {
-      const me = await requireUser(req);
+      let me = await requireUser(req, null, { allowKey: !!b.userId });
+      if (b.userId && b.userId !== me.id) {
+        if (me.role === 'cm') throw err(403, 'Réservé à la direction');
+        me = await getUser(b.userId);
+        if (!me || me.removed) throw err(404, 'Compte introuvable');
+      }
       me.daysOff = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
       await saveUser(me);
       return res.json({ ok: true, user: publicUser(me) });
