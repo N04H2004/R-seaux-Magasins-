@@ -1,5 +1,6 @@
 // The community manager's to-do list, kept apart from the timesheet: what is planned lives here, the time really spent
 // is logged as shifts (a shift can point to a task, so each task shows the time spent on it).
+// Claude's key (menu → Accès Claude) may use it too, as a manager.
 // GET ?cm=<id> → open tasks and those done in the last 30 days, with the minutes logged on each (a CM sees only theirs).
 // POST {action}: 'add' {title, store, due, estimate} (the CM, or the direction for the CM: they are notified);
 //   'update' {id, title?, store?, due?, estimate?, done?}; 'delete' {id}.
@@ -28,7 +29,7 @@ function fields(t, b) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const me = await requireUser(req);
+    const me = await requireUser(req, null, { allowKey: true }); // Claude's key acts as a manager (e.g. to fill the planning)
     if (req.method === 'GET') {
       const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
       const cm = await targetCm(me, q.cm);
